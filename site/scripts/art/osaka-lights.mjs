@@ -17,6 +17,8 @@ const SOURCES = [
 
 // White most often, then yellow, red and blue, as in the photos.
 const SHEETS = [["#f4f6ff", 10, ["#d8261c", "#2f62d8", "#1e2a50", "#e0701a"]], ["#ffd21f", 5, ["#d8261c", "#5a2a10"]], ["#f0281c", 5, ["#fff0d8", "#ffd84a"]], ["#1f5ce0", 4, ["#f4f6ff", "#ff8a1c"]], ["#1a1c30", 2, ["#ff5a48", "#ffcf6a"]], ["#ff8a2a", 1, ["#fff0d8"]]];
+// The big panels of the canal are mostly white, blue, yellow and green in the 2025 photo, with a little red.
+const PANEL = [["#eef2ff", "#9db8e8"], ["#2a63c8", "#e8eeff"], ["#ffc12e", "#fff0c8"], ["#eef2ff", "#d8402c"], ["#5fae3c", "#e4f0b0"], ["#d8e4ff", "#3a6cd0"], ["#ff9a2e", "#ffe0a8"]];
 const { boards, board, buildings, colorsOf, floorsOf, FLOOR, meters, named, left, once, open, rowOf, spot, startOf, wallsOf, write } = await signs({ place: "jp/osaka", box: "34.6678,135.4989,34.6699,135.5047", all: "34.6640,135.4960,34.6760,135.5080", files: ["dotonbori.json", "dotonbori-floors.json"], sheets: SHEETS });
 const fronts = [], bulbs = [], lakes = [];
 
@@ -43,16 +45,22 @@ if (!onlyNames) {
     if (w.b.here.length) rowOf(w, first ? w.long - 0.7 : 0.7, min(4, w.b.here.length, floors - 1), k + 21, i % 2 ? "boxes" : "blades");
   });
   banks.forEach((w, i) => {
-    const k = 211 + i * 4.7, floors = floorsOf(w.b), [x] = w.at(w.long / 2), colors = colorsOf(k + 2);
+    const k = 211 + i * 4.7, floors = floorsOf(w.b), [x] = w.at(w.long / 2), colors = colorsOf(k + 2), panel = PANEL[i % PANEL.length];
     if (x > PANELS[0] && x < PANELS[1] && floors > 3) {
       // One panel from the third floor up to the roof, at most 20 m high.
       const low = startOf(3), high = min(w.b.top - low - 1, 20), long = min(w.long - 1.2, 14);
-      if (long > 2.4 && high > 4) { if (!taken(w, low, low + high)) board(w, w.long / 2, low, [long, high], "wall", { look: ["screen", "soft", "plain", "halves", "edge"][floor(roll(k) * 5)], colors, glow: 0.85 }); }
+      if (long > 2.4 && high > 4) { if (!taken(w, low, low + high)) board(w, w.long / 2, low, [long, high], "wall", { look: ["screen", "soft", "plain", "halves", "plain"][floor(roll(k) * 5)], colors: panel, glow: 0.7 }); }
     } else if (w.b.here.length) rowOf(w, roll(k) < 0.5 ? 0.7 : w.long - 0.7, min(3, w.b.here.length, floors - 1), k, "blades");
   });
   // The canal mirrors the lights on its banks, and blue lamps bend over the walk on both sides of it, as in the photo of the canal.
   const [X, Y] = meters(34.6687, 135.502), at = (x, y) => spot([x + X, y + Y]);
-  lakes.push({ outline: [[-217, 28.5], [-192, 28.5], [-18, 34.5], [172, 34.5], [172, 46], [-18, 46], [-124, 45], [-217, 42]].map(([x, y]) => at(x, y)), colors: ["#7d9cff", "#ffc04a"] });
+  // Its middle stays dark. The bands along the banks are brightest at the walls, and dimmer beyond the big panels.
+  const EDGES = [[-217, 28.5, 42], [-192, 28.5, 42.8], [-124, 30.8, 45], [-76, 32.5, 45.5], [-18, 34.5, 46], [172, 34.5, 46]];
+  const band = (points, from, to, colors) => lakes.push({ outline: [...points.map(([x, low, high]) => at(x, low + (high - low) * from)), ...points.toReversed().map(([x, low, high]) => at(x, low + (high - low) * to))], colors });
+  for (const [points, dim] of [[EDGES.slice(0, 4), 1], [EDGES.slice(3), 0.55]]) for (const [wall, inner, middle, colors] of [[0, 0.24, 0.4, ["#ffc870", "#b4c4ff"]], [1, 0.76, 0.6, ["#8fa8ff", "#e6ecff"]]]) {
+    const weak = (k) => colors.map((c) => "#" + c.slice(1).match(/../g).map((v) => Math.round(parseInt(v, 16) * k).toString(16).padStart(2, "0")).join(""));
+    band(points, wall, inner, weak(dim)); band(points, inner, middle, weak(dim * 0.5));
+  }
   const dots = [];
   for (let x = -128; x <= -76; x += 8) for (const side of [-1, 1]) {
     const foot = side < 0 ? 31 + (x + 124) * 0.034 - 0.9 : 46.6;
