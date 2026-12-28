@@ -452,8 +452,8 @@ export function checkLights(lights, { center, reach }) {
     pylons: (p) => here(p.at) && Number.isFinite(p.turn) && p.boxes?.length > 0 && p.boxes.length <= 24 && p.boxes.every((b) => size(b.w) && size(b.d) && up(b.low) && up(b.high) && b.low < b.high && HEX.test(b.color)),
     balloons: (b) => here(b.at) && up(b.middle) && size(b.radius) && HEX.test(b.skin) && HEX.test(b.seams),
     // A name must be one that OpenStreetMap has, so it needs the spot it came from. Nothing else may be written on a board.
-    boards: (b) => here(b.at) && b.out >= 0 && b.out < 360 && up(b.up) && b.size?.length === 2 && b.size.every((v) => v >= 0.3 && v <= 30) && ["blade", "wall"].includes(b.hang) && LOOKS.includes(b.look) && b.colors?.length === 2 && hues(b.colors) && (b.glow === undefined || (b.glow > 0 && b.glow <= 1.5)) && (b.name === undefined ? b.id === undefined : text(b.name, 60) && /^[nwr]\d+$/.test(b.id) && b.look === "plain") && Object.keys(b).every((k) => ["at", "out", "up", "size", "hang", "round", "look", "colors", "glow", "name", "id"].includes(k)),
-    fronts: (f) => here(f.from) && here(f.to) && f.high > 1 && f.high < 12 && HEX.test(f.color) && (f.glow === undefined || (f.glow > 0 && f.glow <= 1.5)),
+    boards: (b) => here(b.at) && Number.isFinite(b.out) && b.out >= 0 && b.out < 360 && up(b.up) && b.size?.length === 2 && b.size.every((v) => Number.isFinite(v) && v >= 0.3 && v <= 30) && (b.round === undefined || typeof b.round === "boolean") && ["blade", "wall"].includes(b.hang) && LOOKS.includes(b.look) && b.colors?.length === 2 && hues(b.colors) && (b.glow === undefined || (b.glow > 0 && b.glow <= 1.5)) && (b.name === undefined ? b.id === undefined : text(b.name, 60) && typeof b.id === "string" && /^[nwr][1-9]\d*$/.test(b.id) && b.look === "plain") && Object.keys(b).every((k) => ["at", "out", "up", "size", "hang", "round", "look", "colors", "glow", "name", "id"].includes(k)),
+    fronts: (f) => here(f.from) && here(f.to) && Math.hypot(...[f.from, f.to].map(([lat, lon]) => to({ lat, lon })).reduce((p, q) => p.map((v, i) => v - q[i]))) / 2 < 150 && f.high > 1 && f.high < 12 && HEX.test(f.color) && (f.glow === undefined || (f.glow > 0 && f.glow <= 1.5)),
     lakes: (l) => l.outline?.length > 2 && l.outline.every(here) && hues(l.colors),
   };
   for (const [kind, fine] of Object.entries(kinds)) (lights[kind] ?? []).forEach((l, i) => { if (!fine(l)) bad.push(`${kind} ${i + 1} is missing something, or isn't on this map`); });
@@ -461,6 +461,9 @@ export function checkLights(lights, { center, reach }) {
   const { mall } = lights;
   if (mall && !(here(mall.from) && here(mall.to) && size(mall.half) && size(mall.high) && lights.panels?.[mall.panel] && hues(mall.left) && hues(mall.right))) bad.push("mall needs its two ends, its size, and the number of its screen");
   if ((lights.boards ?? []).length > BOARDS) bad.push(`has ${lights.boards.length} boards, over the limit of ${BOARDS}`);
+  if ((lights.fronts ?? []).length > BOARDS) bad.push(`has ${lights.fronts.length} shop windows, over the limit of ${BOARDS}`);
+  const ids = (lights.boards ?? []).map((b) => b.id).filter(Boolean), twice = ids.find((id, i) => ids.indexOf(id) !== i);
+  if (twice) bad.push(`names ${twice} on two boards`);
   const many = (lights.bulbs ?? []).reduce((n, b) => n + (b.at?.length ?? 0), 0) + (lights.washes ?? []).length + (lights.screens ?? []).length + (lights.jets ?? []).length;
   if (many > LAMPS) bad.push(`has ${many} lights, over the limit of ${LAMPS}`);
   return bad;

@@ -166,6 +166,11 @@ test("a board's name must come from the map", () => {
   says({ name: "왕비집", id: "n12070973559" });
   says({ name: "Made up" }, /boards 1/);
   says({ name: "Sale", id: "sale" }, /boards 1/);
+  says({ name: "Sale", id: "n0" }, /boards 1/);
+  says({ name: "Sale", id: ["n1"] }, /boards 1/);
+  says({ out: null }, /boards 1/);
+  says({ round: "false" }, /boards 1/);
+  assert.match(checkLights({ ...lights, boards: [1, 2].map((up) => ({ ...plate, up, name: "Example", id: "n1" })) }, about).join(" "), /n1 on two boards/);
   says({ text: "50% off" }, /boards 1/);
   says({ look: "logo" }, /boards 1/);
   says({ size: [0.9, 200] }, /boards 1/);
@@ -193,6 +198,10 @@ test("boards hang by day too, on the side of the wall they face, and their light
   assert.ok(box.min.x > 0 && box.max.x < 1.4, `from ${box.min.x} to ${box.max.x} meters east of the wall`);
   assert.ok(Math.abs(box.min.y - 8) < 0.01 && Math.abs(box.max.y - 13.1) < 0.01);
   assert.equal(light.length, 2);
+  made.night(false);
+  assert.deepEqual([boards, ...light].map((m) => m.visible), [true, false, false], "by day again");
+  made.night(true);
+  assert.ok(light.every((m) => m.visible));
   made.dispose();
   assert.equal(neon({ boards: [], fronts: [] }, about.center, () => 0, shared(1), false, "", { hung }).group.children.length, 0);
 });

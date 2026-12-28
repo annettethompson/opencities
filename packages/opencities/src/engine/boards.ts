@@ -54,8 +54,10 @@ export function cellsOf(sizes: [wide: number, tall: number][], across = 1024) {
 
 /** Writes every name once, white on clear, so each board can give it its own color. */
 function written(named: Board[], small: boolean) {
-  const pen = small ? PEN / 2 : PEN, sizes = named.map(({ size: [w, h] }) => { const k = Math.min(pen / Math.min(w, h), (1024 - 8) / Math.max(w, h)); return [Math.ceil(w * k), Math.ceil(h * k)] as [number, number]; });
-  const { cells, across, down } = cellsOf(sizes);
+  // A smaller hand when there are too many for one picture.
+  let pen = small ? PEN / 2 : PEN, sheet;
+  do { sheet = cellsOf(named.map(({ size: [w, h] }) => { const k = Math.min(pen / Math.min(w, h), (1024 - 8) / Math.max(w, h)); return [Math.ceil(w * k), Math.ceil(h * k)] as [number, number]; })); pen *= 0.75; } while (sheet.down > (small ? 1024 : 4096) && pen > 6);
+  const { cells, across, down } = sheet;
   if (typeof document === "undefined") return { cells, across, down, picture: new THREE.Texture() };
   const canvas = document.createElement("canvas"), p = canvas.getContext("2d")!;
   canvas.width = across; canvas.height = down; p.fillStyle = "#fff"; p.textAlign = "center"; p.textBaseline = "middle";
@@ -72,7 +74,7 @@ function written(named: Board[], small: boolean) {
     } else {
       let n = h * 0.66; font(n);
       while (n > 8 && p.measureText(name).width > w * 0.9) font(n -= 1);
-      p.fillText(name, x + w / 2, y + h / 2 + n * 0.04);
+      p.fillText(name, x + w / 2, y + h / 2 + n * 0.04, w * 0.94);
     }
     p.restore();
   });
@@ -95,20 +97,20 @@ const fragment = (head: string) => /* glsl */ `
     vec2 off = size - abs(at); float rim = look == 9.0 ? 0.0 : min(off.x, off.y), second = 0.0, spark = 0.0;
     if (vLook.z < 0.0) rim = size.x - length(at);
     if (look == 1.0) second = smoothstep(-px, px, -at.y - size.y * 0.42);
-    if (look == 2.0) second = smoothstep(px, -px, abs(rim - 0.10) - 0.045);
+    if (look == 2.0) second = 1.0 - smoothstep(-px, px, abs(rim - 0.10) - 0.045);
     if (look == 3.0) {
       // A border of round bulbs, an even number along each side.
       vec2 many = max(vec2(2.0), floor(size * 2.0 / 0.22)), cell = size * 2.0 / many, spot = (fract((at + size) / cell) - 0.5) * cell;
-      float bulb = smoothstep(0.075, 0.03, length(spot)) * step(rim, min(cell.x, cell.y)), far = smoothstep(0.05, 0.12, px);
+      float bulb = (1.0 - smoothstep(0.03, 0.075, length(spot))) * step(rim, min(cell.x, cell.y)), far = smoothstep(0.05, 0.12, px);
       spark = mix(bulb, 0.45 * step(rim, 0.22), far);
     }
-    if (look == 4.0) { float n = max(2.0, floor(size.y * 2.0 / 0.55)), v = (at.y + size.y) / (size.y * 2.0) * n; second = mod(floor(v), 2.0) * (1.0 - smoothstep(0.3, 0.6, px)); vec2 gap = vec2(fract(v), 1.0 - fract(v)); spark = -0.6 * smoothstep(0.08, 0.04, min(gap.x, gap.y)) * (1.0 - smoothstep(0.02, 0.06, px)); }
+    if (look == 4.0) { float n = max(2.0, floor(size.y * 2.0 / 0.55)), v = (at.y + size.y) / (size.y * 2.0) * n; second = mod(floor(v), 2.0) * (1.0 - smoothstep(0.3, 0.6, px)); vec2 gap = vec2(fract(v), 1.0 - fract(v)); spark = -0.6 * (1.0 - smoothstep(0.04, 0.08, min(gap.x, gap.y))) * (1.0 - smoothstep(0.02, 0.06, px)); }
     if (look == 6.0) {
       // Blurred shapes across the board's short side, as a lit sheet looks out of focus.
       bool lies = size.x > size.y; vec2 q = lies ? at.yx : at; float half_ = min(size.x, size.y), far = max(size.x, size.y) / half_, kind = floor(fract(seed * 7.31) * 3.0), soft = 0.14 + px / half_; q /= half_;
-      if (kind == 0.0) second = smoothstep(-far * 0.2, -far * 0.95, q.y);
-      else if (kind == 1.0) { float many = max(1.0, floor(far / 0.85)), v = (q.y + far) / (2.0 * far) * many, one = floor(v); vec2 box = vec2(q.x, (fract(v) - 0.5) * 2.0 * far / many), wide = vec2(0.34 + 0.24 * hash(vec2(one, seed)), 0.42); second = smoothstep(soft, -soft, length(max(abs(box) - wide + 0.2, 0.0)) - 0.2); }
-      else second = smoothstep(0.34 + soft, 0.34 - soft, abs(q.x)) * smoothstep(0.1, 0.1 + 2.0 * soft, far - abs(q.y));
+      if (kind == 0.0) second = 1.0 - smoothstep(-far * 0.95, -far * 0.2, q.y);
+      else if (kind == 1.0) { float many = max(1.0, floor(far / 0.85)), v = (q.y + far) / (2.0 * far) * many, one = floor(v); vec2 box = vec2(q.x, (fract(v) - 0.5) * 2.0 * far / many), wide = vec2(0.34 + 0.24 * hash(vec2(one, seed)), 0.42); second = 1.0 - smoothstep(-soft, soft, length(max(abs(box) - wide + 0.2, 0.0)) - 0.2); }
+      else second = (1.0 - smoothstep(0.34 - soft, 0.34 + soft, abs(q.x))) * smoothstep(0.1, 0.1 + 2.0 * soft, far - abs(q.y));
       second *= 0.85;
     }
     vec3 paint = mix(vColor, vNext, second);
@@ -121,7 +123,7 @@ const fragment = (head: string) => /* glsl */ `
     float even = 0.80 + 0.26 * smoothstep(0.0, 0.35, rim);
     vec3 night = look == 9.0 ? paint * 0.12 : paint * power * even * 1.3 + vec3(0.07) * power + vec3(0.9, 0.75, 0.5) * max(spark, 0.0) * 0.5;
     // The metal frame around the sheet.
-    float frame = look == 9.0 ? 0.0 : smoothstep(0.045 + px, 0.045 - px, rim) * (1.0 - smoothstep(0.03, 0.08, px));
+    float frame = look == 9.0 ? 0.0 : (1.0 - smoothstep(0.045 - px, 0.045 + px, rim)) * (1.0 - smoothstep(0.03, 0.08, px));
     vec3 day = look == 9.0 ? paint * light : paint * light * 0.96;
     gl_FragColor = vec4(mix(day, night, uNight) * (1.0 - 0.75 * frame), reach());
   }
@@ -134,7 +136,7 @@ const frontFragment = (head: string) => /* glsl */ `
   ${head} varying vec2 vAt; varying vec3 vColor;
   void main() {
     float w = fwidth(vAt.x), pane = floor(vAt.x / 1.4), post = band(vAt.x / 1.4 + 0.5, 0.46, 0.54, w / 1.4), lamp = 0.65 + 0.35 * hash(vec2(pane, 7.0));
-    float v = clamp(vAt.y, 0.0, 1.0), even = mix(0.55, 1.0, smoothstep(0.0, 0.9, v)) * smoothstep(0.0, 0.03, v) * smoothstep(1.0, 0.97, v);
+    float v = clamp(vAt.y, 0.0, 1.0), even = mix(0.55, 1.0, smoothstep(0.0, 0.9, v)) * smoothstep(0.0, 0.03, v) * (1.0 - smoothstep(0.97, 1.0, v));
     gl_FragColor = vec4(vColor * lamp * even * (1.0 - 0.8 * post) * uNight * reach(), 1.0);
   }
 `;
