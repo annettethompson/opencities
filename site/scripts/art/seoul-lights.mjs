@@ -83,7 +83,7 @@ const pick = (k) => { let r = roll(k) * SHEETS.reduce((t, s) => t + s[1], 0); re
 const colorsOf = (k) => { const [sheet, , with_] = pick(k); return [sheet, with_[floor(roll(k + 0.5) * with_.length)]]; };
 const lookOf = (k, dark) => (dark ? "edge" : ["soft", "soft", "soft", "soft", "plain", "halves", "edge"][floor(roll(k + 0.7) * 7)]);
 /** Some of them are switched off or dim, as in the photo of the avenue. */
-const glowOf = (k) => n([1, 1, 0.9, 1.1, 0.8, 0.5][floor(roll(k + 0.9) * 6)], 100);
+const glowOf = (k) => n([1, 1, 0.9, 1.1, 0.8, 0.65][floor(roll(k + 0.9) * 6)], 100);
 
 const boards = [], fronts = [], strings = [], bulbs = [], used = new Set();
 const board = (w, t, up, size, hang, more) => { const [u, v] = size; boards.push({ at: spot(w.at(t)), out: w.turn, up: n(up, 100), size: [n(u, 100), n(v, 100)], hang, ...more }); };
@@ -109,7 +109,7 @@ for (const s of upstairs) {
   used.add(key); used.add(`${b.id}/${s.storey}`); named.push(s.name);
 }
 
-const avenue = buildings.flatMap((b) => wallsOf(b, AVENUE, 13).sort((p, q) => q.long - p.long).slice(0, b.id === "w355884899" ? 1 : 1)), lanes = buildings.filter((b) => b.here.length).flatMap((b) => wallsOf(b, LANES, 9).filter((w) => w.long > 3.5));
+const avenue = buildings.flatMap((b) => wallsOf(b, AVENUE, 13).sort((p, q) => q.long - p.long).slice(0, 1)), lanes = buildings.filter((b) => b.here.length).flatMap((b) => wallsOf(b, LANES, 9).filter((w) => w.long > 3.5));
 const rowOf = (w, t, many, k, kind) => {
   // One board to a floor, a tall one over two floors, or a slim row with two boxes to a floor and hardly a gap, as on the right of the 2022 photo.
   const slim = kind === "slim", rows = slim ? 2 : 1;
@@ -121,11 +121,11 @@ const rowOf = (w, t, many, k, kind) => {
   }
 };
 if (!onlyNames) {
-  // The avenue: a row up one end of each building, at most eight, and on longer walls a shorter one at the other end.
+  // The avenue: a row up one end of each building, at most eight, and on walls over 9 m one of at most five floors at the other end.
   avenue.forEach((w, i) => {
     const k = 11 + i * 7.3, first = roll(k) < 0.5, floors = floorsOf(w.b);
     rowOf(w, first ? 0.7 : w.long - 0.7, min(8, floors - 1), k, ["boxes", "tall", "slim", "boxes"][i % 4]);
-    if (w.long > 9 && w.b.here.length > 1) rowOf(w, first ? w.long - 0.7 : 0.7, min(3, w.b.here.length), k + 31, "tall");
+    if (w.long > 9) rowOf(w, first ? w.long - 0.7 : 0.7, min(5, floors - 1), k + 31, i % 2 ? "boxes" : "tall");
     // A lit band over the ground floor, where the map has a business behind it. The corner building's own are below.
     if (w.b.here.length && w.long > 5 && w.b.id !== "w355884899" && w.b.id !== "w355891989") { const colors = colorsOf(k + 3), long = min(w.long - 2.6, 9); if (long > 2.5) board(w, w.long / 2, 4.75, [long, 0.9], "wall", { look: colors[0] === "#1a1c3c" ? "bulbs" : i % 3 ? "edge" : "plain", colors, glow: 0.9 }); }
   });
@@ -161,7 +161,7 @@ for (const [i, w] of [...buildings.filter((b) => b.here.length).flatMap((b) => w
 
 const nameless = boards.filter((b) => !b.name).length, lights = {
   by, sources: SOURCES,
-  notes: `Names: ${named.length} on the whole map, each a shop or a place to eat, drink or go out that OpenStreetMap puts on an upper floor, on that floor and as it is mapped (base of 2026-12-28). OpenStreetMap counts level 0 as the ground floor and addr:floor from 1. A business marked level 1 is left out, because mappers use it for two floors. The other ${nameless} boards are all on the avenue and its lanes, and carry no writing, only light, bands and blurred shapes: the map gives no floor for any business on the avenue itself. How many there are is estimated. On the avenue there is a row up the end of each wall, with one or two boards to an upper floor for at most eight floors, as the 2022 photo shows. In the lanes it is one more than the map has businesses in the building, at most four, and the photos of 2009 and 2010 show at least as many. Buildings in the lanes without a mapped business have none. The bands and bulbs of w355884899 and the lines of w355891989 follow the 2022 photo. Where the other boards hang, their colors and which are dim are typical, not recorded. Shop windows glow where the map has a business. The roof over the middle of the avenue, its stalls and the signs that stand on the pavement are left out, because the map doesn't have them.`,
+  notes: `Names: ${named.length} on the whole map, each a shop or a place to eat, drink or go out that OpenStreetMap puts on an upper floor, on that floor and as it is mapped (base of 2026-12-28). OpenStreetMap counts level 0 as the ground floor and addr:floor from 1. A business marked level 1 is left out, because mappers use it for two floors. The other ${nameless} boards are all on the avenue and its lanes, and carry no writing, only light, bands and blurred shapes: the map gives no floor for any business on the avenue itself. How many there are is estimated. On the avenue there is a row up one end of each wall, with one or two boards to an upper floor for at most eight floors, and one of at most five floors at the other end of walls over 9 m, because the 2022 photo shows rows up both edges of the street. In the lanes it is one more than the map has businesses in the building, at most four, and the photos of 2009 and 2010 show at least as many. Buildings in the lanes without a mapped business have none. The bands and bulbs of w355884899 and the lines of w355891989 follow the 2022 photo. Where the other boards hang, their colors and which are dim are typical, not recorded. Shop windows glow where the map has a business. The roof over the middle of the avenue, its stalls and the signs that stand on the pavement are left out, because the map doesn't have them.`,
   ...(fronts.length && { fronts }), boards, ...(strings.length && { strings }), ...(bulbs.length && { bulbs }),
 };
 const lists = (v) => JSON.stringify(v);

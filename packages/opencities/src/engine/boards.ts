@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { Lights } from "./neon.ts";
 
-/** What a board without a name shows. None of them may ever look like writing or like a logo: `soft` is blurred discs, squares and stripes. */
+/** What a board without a name shows. None of them may ever look like writing or like a logo: `soft` is a fade, blurred squares or a stripe, and never a disc, because a red disc on white is a flag. */
 export const LOOKS = ["plain", "halves", "edge", "bulbs", "rows", "screen", "soft"] as const;
 export type Look = (typeof LOOKS)[number];
 /** A lit sign on a wall. One with a `name` shows the name of a business that OpenStreetMap maps on that floor, and `id` is its spot there. One without a name is only light and color. */
@@ -106,8 +106,8 @@ const fragment = (head: string) => /* glsl */ `
     if (look == 6.0) {
       // Blurred shapes across the board's short side, as a lit sheet looks out of focus.
       bool lies = size.x > size.y; vec2 q = lies ? at.yx : at; float half_ = min(size.x, size.y), far = max(size.x, size.y) / half_, kind = floor(fract(seed * 7.31) * 3.0), soft = 0.14 + px / half_; q /= half_;
-      if (kind == 0.0) second = max(smoothstep(0.55 + soft, 0.55 - soft, length(vec2(q.x, q.y - far + 1.0))), smoothstep(0.62, 0.62 - 2.0 * soft, abs(q.y + far - 0.2)));
-      else if (kind == 1.0) { float many = max(1.0, floor(far / 0.85)), v = (q.y + far) / (2.0 * far) * many, one = floor(v); vec2 box = vec2(q.x, (fract(v) - 0.5) * 2.0 * far / many), wide = vec2(0.34 + 0.24 * hash(vec2(one, seed)), 0.42); second = smoothstep(soft, -soft, max(abs(box.x) - wide.x, abs(box.y) - wide.y)); }
+      if (kind == 0.0) second = smoothstep(-far * 0.2, -far * 0.95, q.y);
+      else if (kind == 1.0) { float many = max(1.0, floor(far / 0.85)), v = (q.y + far) / (2.0 * far) * many, one = floor(v); vec2 box = vec2(q.x, (fract(v) - 0.5) * 2.0 * far / many), wide = vec2(0.34 + 0.24 * hash(vec2(one, seed)), 0.42); second = smoothstep(soft, -soft, length(max(abs(box) - wide + 0.2, 0.0)) - 0.2); }
       else second = smoothstep(0.34 + soft, 0.34 - soft, abs(q.x)) * smoothstep(0.1, 0.1 + 2.0 * soft, far - abs(q.y));
       second *= 0.85;
     }
