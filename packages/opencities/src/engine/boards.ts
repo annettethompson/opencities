@@ -4,7 +4,7 @@ import type { Lights } from "./neon.ts";
 /** What a board without a name shows. None of them may ever look like writing or like a logo: `soft` is a fade, blurred squares or a stripe, and never a disc, because a red disc on white is a flag. */
 export const LOOKS = ["plain", "halves", "edge", "bulbs", "rows", "screen", "soft"] as const;
 export type Look = (typeof LOOKS)[number];
-/** A lit sign on a wall. One with a `name` shows the name of a business that OpenStreetMap maps on that floor, and `id` is its spot there. One without a name is only light and color. */
+/** A lit sign on a wall. One with a `name` shows the name of a business that OpenStreetMap maps on that floor, `id` is its spot there, and `floor` has the tags that say so. One without a name is only light and color. */
 export type Board = {
   /** The spot on the wall, the compass direction the wall faces, and how high the board's bottom hangs above the ground. */
   at: [lat: number, lon: number]; out: number; up: number;
@@ -12,7 +12,7 @@ export type Board = {
   size: [wide: number, tall: number]; hang: "blade" | "wall"; round?: boolean;
   look: Look; /** The board, and what is drawn on it. */ colors: [ground: string, second: string];
   /** How brightly it shines, 1 for most. */ glow?: number;
-  name?: string; id?: string;
+  name?: string; id?: string; floor?: Record<string, string>;
 };
 /** A shop window that glows after dark, on a wall that runs from one spot to another. */
 export type Front = { from: [lat: number, lon: number]; to: [lat: number, lon: number]; high: number; color: string; glow?: number };
@@ -41,23 +41,31 @@ export function stacked(name: string): { text: string; turned: boolean }[] {
 /** The sides of a board, beside the numbers of LOOKS. */
 const SIDE = 9;
 const PEN = 72;
+const ACROSS = 1024;
+/** Clear pixels around each name, so a small copy of the picture doesn't mix it with the next. */
+const GAP = 8;
 /** Where each name goes on one shared picture: rows of cells, the tallest first. Sizes are in pixels. */
-export function cellsOf(sizes: [wide: number, tall: number][], across = 1024) {
+export function cellsOf(sizes: [wide: number, tall: number][], across = ACROSS) {
   const order = sizes.map((s, i) => [i, ...s]).sort((a, b) => b[2] - a[2]), cells: [x: number, y: number, w: number, h: number][] = [];
   let x = 0, y = 0, row = 0;
   for (const [i, w, h] of order) {
-    if (x + w > across && x) { x = 0; y += row; row = 0; }
-    cells[i] = [x, y, Math.min(w, across), h]; x += w; row = Math.max(row, h);
+    if (x + w + GAP > across && x) { x = 0; y += row; row = 0; }
+    cells[i] = [x + GAP / 2, y + GAP / 2, Math.min(w, across - GAP), h]; x += w + GAP; row = Math.max(row, h + GAP);
   }
   return { cells, across, down: 2 ** Math.ceil(Math.log2(Math.max(1, y + row))) };
 }
 
+/** Cells for boards of these sizes in meters, with a smaller hand when there are too many for one picture. */
+export function sheetOf(sizes: [wide: number, tall: number][], small: boolean) {
+  for (let pen = small ? PEN / 2 : PEN; ; pen *= 0.75) {
+    const sheet = cellsOf(sizes.map(([w, h]) => { const k = Math.min(pen / Math.min(w, h), (ACROSS - GAP) / Math.max(w, h)); return [Math.ceil(w * k), Math.ceil(h * k)]; }));
+    if (sheet.down <= (small ? 1024 : 4096)) return sheet;
+  }
+}
+
 /** Writes every name once, white on clear, so each board can give it its own color. */
 function written(named: Board[], small: boolean) {
-  // A smaller hand when there are too many for one picture.
-  let pen = small ? PEN / 2 : PEN, sheet;
-  do { sheet = cellsOf(named.map(({ size: [w, h] }) => { const k = Math.min(pen / Math.min(w, h), (1024 - 8) / Math.max(w, h)); return [Math.ceil(w * k), Math.ceil(h * k)] as [number, number]; })); pen *= 0.75; } while (sheet.down > (small ? 1024 : 4096) && pen > 6);
-  const { cells, across, down } = sheet;
+  const { cells, across, down } = sheetOf(named.map((b) => b.size), small);
   if (typeof document === "undefined") return { cells, across, down, picture: new THREE.Texture() };
   const canvas = document.createElement("canvas"), p = canvas.getContext("2d")!;
   canvas.width = across; canvas.height = down; p.fillStyle = "#fff"; p.textAlign = "center"; p.textBaseline = "middle";

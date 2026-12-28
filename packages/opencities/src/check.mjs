@@ -427,6 +427,13 @@ const SHOWS = ["chevrons", "nebula", "sky", "bubbles", "petals", "suits", "ribbo
 /** The faces a big round screen can show. `engine/faces.ts` draws them. */
 const FACES = ["smile", "love", "cool", "wink", "boom", "party", "sleep", "jackpot", "cowboy", "alien", "rocker", "melt"];
 
+/** The storey a business is on, with 1 on the ground, or null where its tags on OpenStreetMap don't say it clearly. `level` counts from 0. `addr:floor` and `level:ref` are what people there call the floor, from 1 in Korea and Japan. Level 1 alone is unclear, because mappers use it for both the ground and the floor above it. */
+export function storeyOf(tags) {
+  const said = ["addr:floor", "level:ref"].filter((k) => tags[k] !== undefined).map((k) => /^(\d+)(F|층|階)?$/i.exec(tags[k])?.[1] ?? NaN).map(Number);
+  if (tags.level !== undefined) { if (!/^\d+$/.test(tags.level)) return null; if (said.length || tags.level !== "1") said.push(Number(tags.level) + 1); }
+  return said.length && said[0] >= 1 && said.every((v) => v === said[0]) ? said[0] : null;
+}
+
 /** What a board without a name can show. `engine/boards.ts` draws them. */
 const LOOKS = ["plain", "halves", "edge", "bulbs", "rows", "screen", "soft"], BOARDS = 1500;
 
@@ -434,7 +441,8 @@ const LOOKS = ["plain", "halves", "edge", "bulbs", "rows", "screen", "soft"], BO
 const LAMPS = 20_000, PICTURE = /^lights-[a-z]+\.webp$/;
 export function checkLights(lights, { center, reach }) {
   const bad = [], { to } = project(center), size = (v) => Number.isFinite(v) && v > 0 && v < 5000, up = (v) => Number.isFinite(v) && v >= 0 && v < 1000;
-  const here = (p) => spot(p?.slice(0, 2)) && to({ lat: p[0], lon: p[1] }).every((v) => Math.abs(v) / 2 < reach * 1.05), hues = (c) => Array.isArray(c) && c.length > 0 && c.every((v) => HEX.test(v));
+  const here = (p) => Array.isArray(p) && spot(p.slice(0, 2)) && to({ lat: p[0], lon: p[1] }).every((v) => Math.abs(v) / 2 < reach * 1.05), hue = (v) => typeof v === "string" && HEX.test(v), hues = (c) => Array.isArray(c) && c.length > 0 && c.every(hue);
+  const between = (v, least, most) => typeof v === "number" && v >= least && v <= most, glow = (v) => v === undefined || between(v, 0.01, 1.5);
   if (!text(lights.by, 40)) bad.push("needs \"by\", the GitHub username of whoever made it");
   if (!lights.sources?.length || !lights.sources.every((s) => /^https:\/\//.test(s))) bad.push("needs \"sources\", the pages its colors came from");
   if (!text(lights.notes, 2000)) bad.push("needs \"notes\" that say what is typical and not recorded");
@@ -451,18 +459,20 @@ export function checkLights(lights, { center, reach }) {
     strings: (s) => s.line?.length > 1 && s.line.every((q) => here(q) && up(q[2])) && s.step >= 0.2 && size(s.size) && hues(s.colors),
     pylons: (p) => here(p.at) && Number.isFinite(p.turn) && p.boxes?.length > 0 && p.boxes.length <= 24 && p.boxes.every((b) => size(b.w) && size(b.d) && up(b.low) && up(b.high) && b.low < b.high && HEX.test(b.color)),
     balloons: (b) => here(b.at) && up(b.middle) && size(b.radius) && HEX.test(b.skin) && HEX.test(b.seams),
-    // A name must be one that OpenStreetMap has, so it needs the spot it came from. Nothing else may be written on a board.
-    boards: (b) => here(b.at) && Number.isFinite(b.out) && b.out >= 0 && b.out < 360 && up(b.up) && b.size?.length === 2 && b.size.every((v) => Number.isFinite(v) && v >= 0.3 && v <= 30) && (b.round === undefined || typeof b.round === "boolean") && ["blade", "wall"].includes(b.hang) && LOOKS.includes(b.look) && b.colors?.length === 2 && hues(b.colors) && (b.glow === undefined || (b.glow > 0 && b.glow <= 1.5)) && (b.name === undefined ? b.id === undefined : text(b.name, 60) && typeof b.id === "string" && /^[nwr][1-9]\d*$/.test(b.id) && b.look === "plain") && Object.keys(b).every((k) => ["at", "out", "up", "size", "hang", "round", "look", "colors", "glow", "name", "id"].includes(k)),
-    fronts: (f) => here(f.from) && here(f.to) && Math.hypot(...[f.from, f.to].map(([lat, lon]) => to({ lat, lon })).reduce((p, q) => p.map((v, i) => v - q[i]))) / 2 < 150 && f.high > 1 && f.high < 12 && HEX.test(f.color) && (f.glow === undefined || (f.glow > 0 && f.glow <= 1.5)),
+    // A name must be one that OpenStreetMap has, so it needs the spot it came from, and that spot's floor there. The check can't ask the map, so a reviewer opens the spot. Nothing else may be written on a board.
+    boards: (b) => here(b.at) && between(b.out, 0, 359.99) && up(b.up) && Array.isArray(b.size) && b.size.length === 2 && b.size.every((v) => between(v, 0.3, 30)) && (b.round === undefined || typeof b.round === "boolean") && ["blade", "wall"].includes(b.hang) && LOOKS.includes(b.look) && b.colors?.length === 2 && hues(b.colors) && glow(b.glow) && (b.name === undefined ? b.id === undefined && b.floor === undefined : text(b.name, 60) && typeof b.id === "string" && /^[nwr][1-9]\d*$/.test(b.id) && b.look === "plain" && b.floor && Object.entries(b.floor).every(([k, v]) => ["addr:floor", "level", "level:ref"].includes(k) && typeof v === "string") && storeyOf(b.floor) > 1) && Object.keys(b).every((k) => ["at", "out", "up", "size", "hang", "round", "look", "colors", "glow", "name", "id", "floor"].includes(k)),
+    fronts: (f) => here(f.from) && here(f.to) && between(Math.hypot(...[f.from, f.to].map(([lat, lon]) => to({ lat, lon })).reduce((p, q) => p.map((v, i) => v - q[i]))) / 2, 0.5, 150) && between(f.high, 1, 12) && hue(f.color) && glow(f.glow),
     lakes: (l) => l.outline?.length > 2 && l.outline.every(here) && hues(l.colors),
   };
-  for (const [kind, fine] of Object.entries(kinds)) (lights[kind] ?? []).forEach((l, i) => { if (!fine(l)) bad.push(`${kind} ${i + 1} is missing something, or isn't on this map`); });
+  const lists = Object.keys(kinds).filter((kind) => lights[kind] !== undefined && !Array.isArray(lights[kind]));
+  if (lists.length) return [...bad, `${lists.join(", ")} must be a list`];
+  for (const [kind, fine] of Object.entries(kinds)) (lights[kind] ?? []).forEach((l, i) => { if (!l || !fine(l)) bad.push(`${kind} ${i + 1} is missing something, or isn't on this map`); });
   if (lights.glitter && !(hues(lights.glitter.colors) && lights.glitter.most > 0 && lights.glitter.most <= 60_000)) bad.push("glitter needs its \"colors\", and \"most\" up to 60,000");
   const { mall } = lights;
   if (mall && !(here(mall.from) && here(mall.to) && size(mall.half) && size(mall.high) && lights.panels?.[mall.panel] && hues(mall.left) && hues(mall.right))) bad.push("mall needs its two ends, its size, and the number of its screen");
   if ((lights.boards ?? []).length > BOARDS) bad.push(`has ${lights.boards.length} boards, over the limit of ${BOARDS}`);
   if ((lights.fronts ?? []).length > BOARDS) bad.push(`has ${lights.fronts.length} shop windows, over the limit of ${BOARDS}`);
-  const ids = (lights.boards ?? []).map((b) => b.id).filter(Boolean), twice = ids.find((id, i) => ids.indexOf(id) !== i);
+  const ids = (lights.boards ?? []).map((b) => b?.id).filter(Boolean), twice = ids.find((id, i) => ids.indexOf(id) !== i);
   if (twice) bad.push(`names ${twice} on two boards`);
   const many = (lights.bulbs ?? []).reduce((n, b) => n + (b.at?.length ?? 0), 0) + (lights.washes ?? []).length + (lights.screens ?? []).length + (lights.jets ?? []).length;
   if (many > LAMPS) bad.push(`has ${many} lights, over the limit of ${LAMPS}`);
