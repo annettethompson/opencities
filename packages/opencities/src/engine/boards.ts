@@ -123,7 +123,8 @@ const fragment = (head: string) => /* glsl */ `
     }
     vec3 paint = mix(vColor, vNext, second);
     if (look == 5.0) { float t = uTime * 0.25 + seed * 20.0; paint = mix(vColor, vNext, 0.5 + 0.5 * sin(at.x * 0.9 + sin(at.y * 0.7 + t) * 1.6 + t)); paint *= 0.75 + 0.25 * sin(at.y * 1.3 - t * 0.8); }
-    if (vCell.z > 0.0) { vec2 uv = vCell.xy + (at / size * 0.5 + 0.5) * vCell.zw; paint = mix(paint, vNext, texture2D(uNames, uv).a); }
+    // From far away the letters turn into an even tint, before the picture gets so small that names next to each other mix.
+    if (vCell.z > 0.0) { vec2 uv = vCell.xy + (at / size * 0.5 + 0.5) * vCell.zw; vec2 texels = uv * vec2(textureSize(uNames, 0)); float a = length(dFdx(texels)), b = length(dFdy(texels)), far = smoothstep(3.0, 5.0, max(min(a, b), max(a, b) * 0.5)); paint = mix(paint, vNext, mix(texture2D(uNames, uv).a, 0.2, far)); }
     paint = mix(paint, max(vNext, vec3(0.9, 0.7, 0.4)), max(spark, 0.0)) * (1.0 + min(spark, 0.0));
     vec3 light = uShade * (0.56 + 0.12 * vOut.y) + uBeam * max(dot(vOut, uSun), 0.0) * 0.62;
     float power = abs(vLook.z) * (0.78 + 0.22 * hash(vec2(seed, 3.0)));

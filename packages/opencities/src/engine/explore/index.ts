@@ -306,7 +306,7 @@ export async function explorer({ furniture, fonts, signs, tunnels = [], pits, ci
       if (style.post) posts.named(plates.posts);
     }
     if (!f) return;
-    shops = shopsOf(city.scene, walls, net, f, spot, surface, city.closeUp.small, plates?.around);
+    shops = shopsOf(city.scene, walls, net, f, spot, surface, city.closeUp.small, plates?.around, city.upstairs);
     if (f.paths) {
       streets.paths(f.paths);
       const net = roadsOf([...f.paths.walk, ...f.paths.cycles, ...f.paths.blue]);

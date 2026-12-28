@@ -183,13 +183,15 @@ test("a board's name must come from the map", () => {
   const window = { from: plate.at, to: [36.13, -115.1629], high: 3, color: "#ffc983" }, wrong = (more) => checkLights({ ...lights, ...more }, about).length;
   assert.equal(wrong({ fronts: [window] }), 0);
   for (const change of [{ to: window.from }, { high: "3" }, { color: ["#ffc983"] }, { from: "36.13" }]) assert.equal(wrong({ fronts: [{ ...window, ...change }] }), 1);
+  for (const bad of [{ up: 0 }, { up: 2.4 }, { at: [...plate.at, 5] }]) assert.equal(wrong({ boards: [{ ...plate, ...bad }] }), 1, JSON.stringify(bad));
   for (const boards of [{}, "none", [null]]) assert.equal(wrong({ boards }), 1);
   assert.match(checkLights({ ...lights, boards: Array(1501).fill(plate) }, about).join(" "), /limit/);
 });
 
 test("a business has a floor only where its tags say one clearly", () => {
   const cases = [[{ "addr:floor": "2" }, 2], [{ level: "2" }, 3], [{ level: "0" }, 1], [{ level: "1", "addr:floor": "2" }, 2], [{ level: "1", "level:ref": "2F" }, 2], [{ "addr:floor": "2층" }, 2],
-    [{ level: "1" }, null], [{ level: "2", "addr:floor": "2" }, null], [{ level: "1;2" }, null], [{ level: "2", "addr:floor": "2-3" }, null], [{ level: "1.5", "addr:floor": "2" }, null], [{ "addr:floor": "B1" }, null], [{}, null]];
+    [{ level: "1" }, null], [{ level: "2", "addr:floor": "2" }, null], [{ level: "1;2" }, null], [{ level: "2", "addr:floor": "2-3" }, null], [{ level: "1.5", "addr:floor": "2" }, null], [{ "addr:floor": "B1" }, null], [{}, null],
+    [{ level: "01" }, null], [{ level: "2", "addr:floor": "03" }, null], [{ "addr:floor": "9".repeat(400) }, null]];
   for (const [tags, storey] of cases) assert.equal(storeyOf(tags), storey, JSON.stringify(tags));
 });
 

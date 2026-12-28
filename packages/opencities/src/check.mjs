@@ -429,8 +429,8 @@ const FACES = ["smile", "love", "cool", "wink", "boom", "party", "sleep", "jackp
 
 /** The storey a business is on, with 1 on the ground, or null where its tags on OpenStreetMap don't say it clearly. `level` counts from 0. `addr:floor` and `level:ref` are what people there call the floor, from 1 in Korea and Japan. Level 1 alone is unclear, because mappers use it for both the ground and the floor above it. */
 export function storeyOf(tags) {
-  const said = ["addr:floor", "level:ref"].filter((k) => tags[k] !== undefined).map((k) => /^(\d+)(F|층|階)?$/i.exec(tags[k])?.[1] ?? NaN).map(Number);
-  if (tags.level !== undefined) { if (!/^\d+$/.test(tags.level)) return null; if (said.length || tags.level !== "1") said.push(Number(tags.level) + 1); }
+  const said = ["addr:floor", "level:ref"].filter((k) => tags[k] !== undefined).map((k) => /^([1-9]\d?)(F|층|階)?$/i.exec(tags[k])?.[1] ?? NaN).map(Number);
+  if (tags.level !== undefined) { if (!/^(0|[1-9]\d?)$/.test(tags.level)) return null; if (said.length || tags.level !== "1") said.push(Number(tags.level) + 1); }
   return said.length && said[0] >= 1 && said.every((v) => v === said[0]) ? said[0] : null;
 }
 
@@ -460,7 +460,7 @@ export function checkLights(lights, { center, reach }) {
     pylons: (p) => here(p.at) && Number.isFinite(p.turn) && p.boxes?.length > 0 && p.boxes.length <= 24 && p.boxes.every((b) => size(b.w) && size(b.d) && up(b.low) && up(b.high) && b.low < b.high && HEX.test(b.color)),
     balloons: (b) => here(b.at) && up(b.middle) && size(b.radius) && HEX.test(b.skin) && HEX.test(b.seams),
     // A name must be one that OpenStreetMap has, so it needs the spot it came from, and that spot's floor there. The check can't ask the map, so a reviewer opens the spot. Nothing else may be written on a board.
-    boards: (b) => here(b.at) && between(b.out, 0, 359.99) && up(b.up) && Array.isArray(b.size) && b.size.length === 2 && b.size.every((v) => between(v, 0.3, 30)) && (b.round === undefined || typeof b.round === "boolean") && ["blade", "wall"].includes(b.hang) && LOOKS.includes(b.look) && b.colors?.length === 2 && hues(b.colors) && glow(b.glow) && (b.name === undefined ? b.id === undefined && b.floor === undefined : text(b.name, 60) && typeof b.id === "string" && /^[nwr][1-9]\d*$/.test(b.id) && b.look === "plain" && b.floor && Object.entries(b.floor).every(([k, v]) => ["addr:floor", "level", "level:ref"].includes(k) && typeof v === "string") && storeyOf(b.floor) > 1) && Object.keys(b).every((k) => ["at", "out", "up", "size", "hang", "round", "look", "colors", "glow", "name", "id", "floor"].includes(k)),
+    boards: (b) => here(b.at) && b.at.length === 2 && between(b.out, 0, 359.99) && between(b.up, 2.5, 400) && Array.isArray(b.size) && b.size.length === 2 && b.size.every((v) => between(v, 0.3, 30)) && (b.round === undefined || typeof b.round === "boolean") && ["blade", "wall"].includes(b.hang) && LOOKS.includes(b.look) && b.colors?.length === 2 && hues(b.colors) && glow(b.glow) && (b.name === undefined ? b.id === undefined && b.floor === undefined : text(b.name, 60) && typeof b.id === "string" && /^[nwr][1-9]\d*$/.test(b.id) && b.look === "plain" && b.floor && Object.entries(b.floor).every(([k, v]) => ["addr:floor", "level", "level:ref"].includes(k) && typeof v === "string") && storeyOf(b.floor) > 1) && Object.keys(b).every((k) => ["at", "out", "up", "size", "hang", "round", "look", "colors", "glow", "name", "id", "floor"].includes(k)),
     fronts: (f) => here(f.from) && here(f.to) && between(Math.hypot(...[f.from, f.to].map(([lat, lon]) => to({ lat, lon })).reduce((p, q) => p.map((v, i) => v - q[i]))) / 2, 0.5, 150) && between(f.high, 1, 12) && hue(f.color) && glow(f.glow),
     lakes: (l) => l.outline?.length > 2 && l.outline.every(here) && hues(l.colors),
   };

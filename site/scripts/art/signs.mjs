@@ -1,7 +1,7 @@
 // What the scripts for lively streets share: the map's businesses with their floors, the walls at a street, and signs with the map's names. seoul-lights.mjs and osaka-lights.mjs use it.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { storeyOf } from "../../../packages/opencities/src/check.mjs";
-import { groundOf } from "../../../packages/opencities/src/engine/hills.ts";
+import { footing, groundOf } from "../../../packages/opencities/src/engine/hills.ts";
 
 const { cos, sin, PI, hypot, min, max, floor } = Math;
 const n = (v, k = 1e7) => Math.round(v * k) / k;
@@ -37,7 +37,10 @@ export async function signs({ place, box, all, files, sheets }) {
   const [south, west, north, east] = box.split(",").map(Number), low = meters(south, west), high = meters(north, east);
   const buildings = scene.buildings.map(([id, top, ...f]) => ({ id, top: top / 2, ring: two(f) })).filter(({ ring: [[x, y]] }) => x > low[0] && x < high[0] && y > low[1] && y < high[1]).map((b) => ({ ...b, ring: area(b.ring) < 0 ? b.ring.reverse() : b.ring, here: businesses.filter((s) => inside(s.at, b.ring)) }));
   const roads = scene.roads.flatMap(([, ...f]) => two(f).map((p, i, l) => [l[i - 1], p]).slice(1));
-  const FIRST = 4.4, FLOOR = 3.4, startOf = (storey) => FIRST + (storey - 2) * FLOOR, floorsOf = (b) => max(1, floor((b.top - FIRST - 0.3) / FLOOR) + 1);
+  /** The floors of a building as the viewer draws them on its walls, in engine/shaders.ts: how high the ground floor is, how high each one above it, and how many there are. */
+  const underOf = (b) => footing(ground, b.ring.map(([x, y]) => ({ x, y })));
+  const drawn = (b) => { const tall = b.top + underOf(b).rise, base = tall > 12 ? 4.6 : 0, span = max(2.6, tall - base - (tall > 7 ? 1.2 : 0.3)), many = max(1, floor(span / 3.5 + 0.5)); return { first: base || span / many, high: span / many, floors: many + (base ? 1 : 0) }; };
+  const highOf = (b) => drawn(b).high, startOf = (b, storey) => drawn(b).first + (storey - 2) * highOf(b), floorsOf = (b) => drawn(b).floors;
 
   /** The walls of a building that stand at a street, with open air in front of them. */
   function wallsOf(b, streets, reach, beside = buildings) {
@@ -65,8 +68,8 @@ export async function signs({ place, box, all, files, sheets }) {
   const boards = [], used = new Set(), hanging = [], ground = groundOf(scene.hills);
   /** The ground under a board, 1 m in front of its wall, where the viewer measures it. */
   const footOf = (w, t) => { const [x, y] = w.at(t, 1); return ground(x, -y); };
-  /** How far a building's floors are above where they would be if the street in front were its ground. The viewer draws them from the middle of the ground under it. */
-  const liftOf = (w, t) => w.b.ring.reduce((sum, [x, y]) => sum + ground(x, -y), 0) / w.b.ring.length - footOf(w, t);
+  /** How far a building's floors are above where they would be if the street in front were its ground. The viewer draws them from the lowest ground under it. */
+  const liftOf = (w, t) => underOf(w.b).foot - footOf(w, t);
   /** Hangs a board, unless another one is in its way or it would hang in people's way. */
   const board = (w, t, up, size, hang, more) => {
     const [u, v] = size, line = hang === "blade" ? [w.at(t, 0.12), w.at(t, 0.12 + u)] : [w.at(t - u / 2, 0.14), w.at(t + u / 2, 0.14)], low = up + footOf(w, t);
@@ -93,22 +96,22 @@ export async function signs({ place, box, all, files, sheets }) {
     if (boards.some((o) => o.id === s.id) || (second && w.long < 9)) { skip("another name hangs there"); continue; }
     const [px, py] = w.at(0), [qx, qy] = w.at(1), foot = max(0, min(w.long, (s.at[0] - px) * (qx - px) + (s.at[1] - py) * (qy - py)));
     // On a steep slope it isn't clear which floor people there call the first.
-    const hangs = (t, ...how) => { const lift = liftOf(w, t); if (Math.abs(lift) > FLOOR / 2) skip("steep ground"); else if (board(w, t, startOf(s.storey) + 0.25 + lift, ...how, more)) return true; else skip("another name hangs there"); };
+    const hangs = (t, ...how) => { const lift = liftOf(w, t); if (Math.abs(lift) > highOf(b) / 2) skip("steep ground"); else if (board(w, t, startOf(b, s.storey) + 0.2 + lift, ...how, more)) return true; else skip("another name hangs there"); };
     // A short name in upright letters goes on a blade, and a long one flat along the wall.
-    if (letters <= 6 && !/[a-z]/i.test(s.name)) { const t = second ? w.long - 0.6 : max(0.6, min(w.long - 0.6, foot)); if (!open(w, t, 1.2, beside)) { skip("no room in front"); continue; } if (!hangs(t, [0.9, min(2.8, 0.9 * letters + 0.4)], "blade")) continue; }
+    if (letters <= 6 && !/[a-z]/i.test(s.name)) { const t = second ? w.long - 0.6 : max(0.6, min(w.long - 0.6, foot)); if (!open(w, t, 1.2, beside)) { skip("no room in front"); continue; } if (!hangs(t, [0.9, min(2.8, highOf(b) - 0.3, 0.9 * letters + 0.4)], "blade")) continue; }
     else { const long = min(w.long - 0.8, 12, max(2.6, [...s.name].reduce((t, c) => t + (/[ -~]/.test(c) ? 0.36 : 0.62), 0.6))); if (second) { skip("another name hangs there"); continue; } if (!hangs(max(long / 2 + 0.3, min(w.long - long / 2 - 0.3, foot)), [long, 0.95], "wall")) continue; }
     kept.push(s); used.add(key); used.add(`${b.id}/${s.storey}`); named.push(s.name);
   }
 
   /** Hangs a row of boards without a name, and says how many. */
   const rowOf = (w, t, many, k, kind) => {
-    const lift = liftOf(w, t); let hung = 0;
+    const lift = liftOf(w, t), FLOOR = highOf(w.b); let hung = 0;
     // One board to a floor, a tall one over two floors, or a slim row with two boxes to a floor and hardly a gap, as on the right of the 2022 photo.
     const slim = kind === "slim", rows = slim ? 2 : 1;
     for (let i = 0, storey = 2; i < many * rows && storey <= floorsOf(w.b); i++) {
       const id = k + i * 1.7, colors = slim && roll(id + 0.1) < 0.6 ? sheets[0].slice(0, 1).concat(sheets[0][2][floor(roll(id + 0.5) * 4)]) : colorsOf(id), tall = kind === "tall" && storey + 1 <= floorsOf(w.b) && i % 2 === 0, reach = slim ? 0.75 : kind === "boxes" ? 1.05 : 0.85 + roll(id + 0.2) * 0.3, round = kind === "round" && i % 2 === 0;
       const high = slim ? FLOOR / 2 - 0.06 : round ? 1.1 : tall ? FLOOR * 2 - 0.12 : kind === "boxes" ? FLOOR - 0.08 : 2.2 + roll(id + 0.3) * 0.9;
-      if (!used.has(`${w.b.id}/${storey}`) && open(w, t, reach + 0.4)) hung += board(w, t, startOf(storey) + 0.12 + lift + (slim && i % 2 ? FLOOR / 2 : 0), [round ? 1.1 : reach, high], "blade", { ...(round && { round }), look: round ? "edge" : lookOf(id, colors[0] === "#1a1c3c"), colors, glow: glowOf(id) });
+      if (!used.has(`${w.b.id}/${storey}`) && open(w, t, reach + 0.4)) hung += board(w, t, startOf(w.b, storey) + 0.12 + lift + (slim && i % 2 ? FLOOR / 2 : 0), [round ? 1.1 : reach, high], "blade", { ...(round && { round }), look: round ? "edge" : lookOf(id, colors[0] === "#1a1c3c"), colors, glow: glowOf(id) });
       if (!slim || i % 2) storey += tall ? 2 : 1;
     }
     return hung;
@@ -119,5 +122,5 @@ export async function signs({ place, box, all, files, sheets }) {
 
   /** Writes lights.json with one thing to a line. */
   const write = (lights) => { const lists = JSON.stringify; writeFileSync(new URL("lights.json", PLACE), `{\n${Object.entries(lights).map(([k, v]) => `  ${lists(k)}: ${Array.isArray(v) ? `[\n${v.map((o) => `    ${lists(o)}`).join(",\n")}\n  ]` : lists(v)}`).join(",\n")}\n}\n`); };
-  return { boards, board, buildings, colorsOf, floorsOf, FLOOR, inside, meters, named, left, off, once, open, rowOf, spot, startOf, wallsOf, water: scene.water.map(two), write };
+  return { boards, board, buildings, colorsOf, floorsOf, highOf, inside, meters, named, left, off, once, open, rowOf, spot, startOf, wallsOf, water: scene.water.map(two), write };
 }

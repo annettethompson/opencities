@@ -59,6 +59,6 @@ what from photos and what is estimated. Run it again after the buildings or the
 roads change. It asks OpenStreetMap once and keeps the answers in `.cache/`, so
 delete `.cache/avenue-of-youth.json` and `.cache/seoul-floors.json` to read the map again.
 
-- To put a name on a sign, add the business to OpenStreetMap with its `level` or `addr:floor`. To take one down, correct it there. Never write a name into the script.
+- To put a name on a sign, add the business to OpenStreetMap with its `level`, and its `addr:floor` too, because `level` 1 alone is left out. To take one down, correct it there. Never write a name into the script.
 - No business on the avenue itself has a floor on the map, so its boards carry no writing yet.
 - The roof over the middle of the avenue, its stalls and the signs on the pavement aren't on the map, so they are left out.
