@@ -21,4 +21,4 @@
 
 - **The panels on the canal are advertisements, so only their size and light are drawn.** The running man and the crab are left out too, because they belong to companies.
 - **The canal and the street need different rules.** Between 135.5004 and 135.5012 the canal has a big panel on most of its taller buildings, and further along only small signs. The street has a big sign over most ground floors with a mapped business, and blades above it. A building without a mapped business has no sign on the street.
-- **The map puts few of these businesses on a floor.** Add `level` or `addr:floor` on OpenStreetMap, and the name appears the next time the script runs. Delete `dotonbori.json` and `dotonbori-floors.json` from `.cache/` first.
+- **The map puts few of these businesses on a floor.** Add `level` and `addr:floor` on OpenStreetMap, and the name appears the next time the script runs. Delete `dotonbori.json` and `dotonbori-floors.json` from `.cache/` first.
