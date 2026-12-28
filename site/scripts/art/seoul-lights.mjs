@@ -63,7 +63,7 @@ if (!onlyNames) {
   }
 }
 // Shop windows glow in every building with a mapped business, on the walls at these streets.
-const GLASS = ["#ffe2b4", "#fff0d8", "#ffd79a", "#f4f4ff", "#ffe8c4"];
+const GLASS = ["#ffc983", "#ffdcae", "#ffb96a", "#ffe9cf", "#ffd092"];
 for (const [i, w] of [...buildings.filter((b) => b.here.length).flatMap((b) => wallsOf(b, AVENUE, 13)), ...lanes].entries()) {
   // Seen from the street, a wall runs from left to right.
   fronts.push({ from: spot(w.at(w.long - 0.5)), to: spot(w.at(0.5)), high: 3.4, color: GLASS[floor(roll(i + 0.4) * GLASS.length)], glow: n(0.75 + roll(i + 0.6) * 0.3, 100) });

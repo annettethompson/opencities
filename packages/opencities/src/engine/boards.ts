@@ -131,12 +131,13 @@ const fragment = (head: string) => /* glsl */ `
 const airVertex = (place: string) => /* glsl */ `attribute vec2 aAt; attribute vec3 aColor; varying vec2 vAt; varying vec3 vColor; varying float vDist; void main() { vAt = aAt; vColor = aColor; vec3 p = position; ${place} }`;
 /** The light of a board on what is around it. */
 const airFragment = (head: string) => /* glsl */ `${head} varying vec2 vAt; varying vec3 vColor; void main() { float a = max(0.0, 1.0 - dot(vAt, vAt)); gl_FragColor = vec4(vColor * a * a * uNight * reach(), 1.0); }`;
-/** A shop window: bright under its ceiling, with posts between the panes. It only adds light to the wall or the room that is drawn there. */
+/** A shop window: bright under its ceiling, with posts between the panes and dark counters and shelves below. It only adds light to the wall or the room that is drawn there. */
 const frontFragment = (head: string) => /* glsl */ `
   ${head} varying vec2 vAt; varying vec3 vColor;
   void main() {
     float w = fwidth(vAt.x), pane = floor(vAt.x / 1.4), post = band(vAt.x / 1.4 + 0.5, 0.46, 0.54, w / 1.4), lamp = 0.65 + 0.35 * hash(vec2(pane, 7.0));
     float v = clamp(vAt.y, 0.0, 1.0), even = mix(0.55, 1.0, smoothstep(0.0, 0.9, v)) * smoothstep(0.0, 0.03, v) * (1.0 - smoothstep(0.97, 1.0, v));
+    float high = 0.14 + 0.26 * hash(vec2(floor(vAt.x / 0.9), 3.0)), soft = max(0.02, fwidth(v)); even *= 0.3 + 0.7 * smoothstep(high - soft, high + soft, v);
     gl_FragColor = vec4(vColor * lamp * even * (1.0 - 0.8 * post) * uNight * reach(), 1.0);
   }
 `;
