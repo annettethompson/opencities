@@ -427,6 +427,9 @@ const SHOWS = ["chevrons", "nebula", "sky", "bubbles", "petals", "suits", "ribbo
 /** The faces a big round screen can show. `engine/faces.ts` draws them. */
 const FACES = ["smile", "love", "cool", "wink", "boom", "party", "sleep", "jackpot", "cowboy", "alien", "rocker", "melt"];
 
+/** What a board without a name can show. `engine/boards.ts` draws them. */
+const LOOKS = ["plain", "halves", "edge", "bulbs", "rows", "screen"], BOARDS = 1500;
+
 /** `lights.json` holds the lights of a street that is famous after dark. It loads soon after the city opens, because names and round screens show by day too. */
 const LAMPS = 20_000, PICTURE = /^lights-[a-z]+\.webp$/;
 export function checkLights(lights, { center, reach }) {
@@ -448,12 +451,16 @@ export function checkLights(lights, { center, reach }) {
     strings: (s) => s.line?.length > 1 && s.line.every((q) => here(q) && up(q[2])) && s.step >= 0.2 && size(s.size) && hues(s.colors),
     pylons: (p) => here(p.at) && Number.isFinite(p.turn) && p.boxes?.length > 0 && p.boxes.length <= 24 && p.boxes.every((b) => size(b.w) && size(b.d) && up(b.low) && up(b.high) && b.low < b.high && HEX.test(b.color)),
     balloons: (b) => here(b.at) && up(b.middle) && size(b.radius) && HEX.test(b.skin) && HEX.test(b.seams),
+    // A name must be one that OpenStreetMap has, so it needs the spot it came from. Nothing else may be written on a board.
+    boards: (b) => here(b.at) && b.out >= 0 && b.out < 360 && up(b.up) && b.size?.length === 2 && b.size.every((v) => v >= 0.3 && v <= 30) && ["blade", "wall"].includes(b.hang) && LOOKS.includes(b.look) && b.colors?.length === 2 && hues(b.colors) && (b.glow === undefined || (b.glow > 0 && b.glow <= 1.5)) && (b.name === undefined ? b.id === undefined : text(b.name, 60) && /^[nwr]\d+$/.test(b.id) && b.look === "plain") && Object.keys(b).every((k) => ["at", "out", "up", "size", "hang", "round", "look", "colors", "glow", "name", "id"].includes(k)),
+    fronts: (f) => here(f.from) && here(f.to) && f.high > 1 && f.high < 12 && HEX.test(f.color) && (f.glow === undefined || (f.glow > 0 && f.glow <= 1.5)),
     lakes: (l) => l.outline?.length > 2 && l.outline.every(here) && hues(l.colors),
   };
   for (const [kind, fine] of Object.entries(kinds)) (lights[kind] ?? []).forEach((l, i) => { if (!fine(l)) bad.push(`${kind} ${i + 1} is missing something, or isn't on this map`); });
   if (lights.glitter && !(hues(lights.glitter.colors) && lights.glitter.most > 0 && lights.glitter.most <= 60_000)) bad.push("glitter needs its \"colors\", and \"most\" up to 60,000");
   const { mall } = lights;
   if (mall && !(here(mall.from) && here(mall.to) && size(mall.half) && size(mall.high) && lights.panels?.[mall.panel] && hues(mall.left) && hues(mall.right))) bad.push("mall needs its two ends, its size, and the number of its screen");
+  if ((lights.boards ?? []).length > BOARDS) bad.push(`has ${lights.boards.length} boards, over the limit of ${BOARDS}`);
   const many = (lights.bulbs ?? []).reduce((n, b) => n + (b.at?.length ?? 0), 0) + (lights.washes ?? []).length + (lights.screens ?? []).length + (lights.jets ?? []).length;
   if (many > LAMPS) bad.push(`has ${many} lights, over the limit of ${LAMPS}`);
   return bad;

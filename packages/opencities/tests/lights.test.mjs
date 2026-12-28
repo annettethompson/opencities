@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { solidsOf } from "../src/engine/pick.ts";
 import { checkLights } from "../src/check.mjs";
 import { FACES, facesShader } from "../src/engine/faces.ts";
+import { cellsOf, hung, stacked } from "../src/engine/boards.ts";
 import { draped, neon } from "../src/engine/neon.ts";
 import { player } from "../src/engine/player.ts";
 import { SHOWS, showsShader } from "../src/engine/shows.ts";
@@ -156,4 +157,42 @@ test("a lake's lights lie on ground that slopes, not over it", () => {
   assert.ok(draped([[a, b, c], [a, c, d]]).length <= 8001);
   const thin = Array.from({ length: 100 }, (_, i) => [[0, i * 5], [8000, i * 5], [0, i * 5 + 5]].map((p) => new THREE.Vector2(...p)));
   assert.ok(draped(thin).length <= 8001);
+});
+
+const plate = { at: [36.13, -115.163], out: 90, up: 8, size: [0.9, 2.8], hang: "blade", look: "plain", colors: ["#a8382a", "#fff6e4"] };
+test("a board's name must come from the map", () => {
+  const says = (board, what) => { const bad = checkLights({ ...lights, boards: [{ ...plate, ...board }] }, about).join(" "); if (what) assert.match(bad, what); else assert.equal(bad, ""); };
+  says({});
+  says({ name: "왕비집", id: "n12070973559" });
+  says({ name: "Made up" }, /boards 1/);
+  says({ name: "Sale", id: "sale" }, /boards 1/);
+  says({ text: "50% off" }, /boards 1/);
+  says({ look: "logo" }, /boards 1/);
+  says({ size: [0.9, 200] }, /boards 1/);
+  assert.match(checkLights({ ...lights, boards: Array(1501).fill(plate) }, about).join(" "), /limit/);
+});
+
+test("an upright name stands letter by letter, and Latin words lie on their side", () => {
+  assert.deepEqual(stacked("왕비집").map((p) => p.text), ["왕", "비", "집"]);
+  assert.deepEqual(stacked("バー Moxy 2"), [{ text: "バ", turned: false }, { text: "ー", turned: true }, { text: "Moxy 2", turned: true }]);
+});
+
+test("names never share a spot on their picture", () => {
+  const sizes = Array.from({ length: 80 }, (_, i) => i % 3 ? [72, 150 + i] : [300 + i * 9, 72]), { cells, across, down } = cellsOf(sizes);
+  cells.forEach(([x, y, w, h], i) => {
+    assert.ok(x + w <= across && y + h <= down);
+    for (const [a, b, c, d] of cells.slice(i + 1)) assert.ok(x + w <= a || a + c <= x || y + h <= b || b + d <= y);
+  });
+});
+
+test("boards hang by day too, on the side of the wall they face, and their light waits for the night", () => {
+  const value = (v) => ({ value: v }), shared = (night) => ({ uNight: value(night), uFar: value(6000), uTime: value(0), uScale: value(1) });
+  const file = { boards: [plate, { ...plate, up: 12, size: [1.1, 1.1], round: true, look: "edge" }, { ...plate, size: [5, 1], hang: "wall", name: "Example", id: "n1" }], fronts: [{ from: [36.1299, -115.163], to: [36.13, -115.163], high: 3, color: "#ffe2b4" }] };
+  const made = neon(file, about.center, () => 0, shared(1), false, "", { hung }), [boards, ...light] = made.group.children, box = new THREE.Box3().setFromObject(boards);
+  assert.equal(boards.name, "boards");
+  assert.ok(box.min.x > 0 && box.max.x < 1.4, `from ${box.min.x} to ${box.max.x} meters east of the wall`);
+  assert.ok(Math.abs(box.min.y - 8) < 0.01 && Math.abs(box.max.y - 13.1) < 0.01);
+  assert.equal(light.length, 2);
+  made.dispose();
+  assert.equal(neon({ boards: [], fronts: [] }, about.center, () => 0, shared(1), false, "", { hung }).group.children.length, 0);
 });
