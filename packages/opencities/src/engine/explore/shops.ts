@@ -236,7 +236,7 @@ export function shopsOf(scene: THREE.Scene, world: World, roads: Roads, file: Sh
         if (wallsChanged) { mounted = next; removed = forget((s) => next.has(s.wall)); }
       }
       const hung = upstairs();
-      if (hung !== above) { above = hung; if (forget((s) => !hung?.has(s.shop.id))) removed = moot = true; }
+      if (hung !== above) { above = hung; moot = true; if (forget((s) => !hung?.has(s.shop.id))) removed = true; }
       const moved = Math.hypot(x - lastX, z - lastZ) > 6;
       if (moved || wallsChanged) {
         lastX = x; lastZ = z;

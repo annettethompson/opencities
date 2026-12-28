@@ -108,6 +108,17 @@ test("a shop whose name hangs on an upper floor loses its sign on the street, al
   assert.deepEqual(early.shops.up().map((s) => s.shop.id), ["n0"]);
 });
 
+test("a sign waiting for the next frame isn't drawn when its name turns out to hang upstairs", (t) => {
+  let names = null;
+  const { shops, blocks, follow } = signFixture(t, [0, 22, 44, 84], undefined, () => names);
+  follow(blocks);
+  assert.equal(shops.count(), 3);
+  names = new Set(["n84"]);
+  follow(blocks);
+  follow(blocks);
+  assert.equal(shops.count(), 3);
+});
+
 test("a fence never gets a shop sign, even when its uphill end is tall enough", (t) => {
   const { shops, blocks, follow } = signFixture(t, [0]);
   follow([{ ...blocks[0], site: true }]);
