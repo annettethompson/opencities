@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import type { Lights } from "./neon.ts";
 
-/** What a board without a name shows. None of them may ever look like writing or like a logo. */
-export const LOOKS = ["plain", "halves", "edge", "bulbs", "rows", "screen"] as const;
+/** What a board without a name shows. None of them may ever look like writing or like a logo: `soft` is blurred discs, squares and stripes. */
+export const LOOKS = ["plain", "halves", "edge", "bulbs", "rows", "screen", "soft"] as const;
 export type Look = (typeof LOOKS)[number];
 /** A lit sign on a wall. One with a `name` shows the name of a business that OpenStreetMap maps on that floor, and `id` is its spot there. One without a name is only light and color. */
 export type Board = {
@@ -38,6 +38,8 @@ export function stacked(name: string): { text: string; turned: boolean }[] {
   return parts;
 }
 
+/** The sides of a board, beside the numbers of LOOKS. */
+const SIDE = 9;
 const PEN = 72;
 /** Where each name goes on one shared picture: rows of cells, the tallest first. Sizes are in pixels. */
 export function cellsOf(sizes: [wide: number, tall: number][], across = 1024) {
@@ -90,7 +92,7 @@ const fragment = (head: string) => /* glsl */ `
   void main() {
     vec2 at = vAt.xy, size = vAt.zw; float px = max(fwidth(at.x), fwidth(at.y)) + 0.0005, look = floor(vLook.x + 0.5), seed = vLook.y;
     // Meters from the nearest edge of the board.
-    vec2 off = size - abs(at); float rim = look == 6.0 ? 0.0 : min(off.x, off.y), second = 0.0, spark = 0.0;
+    vec2 off = size - abs(at); float rim = look == 9.0 ? 0.0 : min(off.x, off.y), second = 0.0, spark = 0.0;
     if (vLook.z < 0.0) rim = size.x - length(at);
     if (look == 1.0) second = smoothstep(-px, px, -at.y - size.y * 0.42);
     if (look == 2.0) second = smoothstep(px, -px, abs(rim - 0.10) - 0.045);
@@ -101,6 +103,14 @@ const fragment = (head: string) => /* glsl */ `
       spark = mix(bulb, 0.45 * step(rim, 0.22), far);
     }
     if (look == 4.0) { float n = max(2.0, floor(size.y * 2.0 / 0.55)), v = (at.y + size.y) / (size.y * 2.0) * n; second = mod(floor(v), 2.0) * (1.0 - smoothstep(0.3, 0.6, px)); vec2 gap = vec2(fract(v), 1.0 - fract(v)); spark = -0.6 * smoothstep(0.08, 0.04, min(gap.x, gap.y)) * (1.0 - smoothstep(0.02, 0.06, px)); }
+    if (look == 6.0) {
+      // Blurred shapes across the board's short side, as a lit sheet looks out of focus.
+      bool lies = size.x > size.y; vec2 q = lies ? at.yx : at; float half_ = min(size.x, size.y), far = max(size.x, size.y) / half_, kind = floor(fract(seed * 7.31) * 3.0), soft = 0.14 + px / half_; q /= half_;
+      if (kind == 0.0) second = max(smoothstep(0.55 + soft, 0.55 - soft, length(vec2(q.x, q.y - far + 1.0))), smoothstep(0.62, 0.62 - 2.0 * soft, abs(q.y + far - 0.2)));
+      else if (kind == 1.0) { float many = max(1.0, floor(far / 0.85)), v = (q.y + far) / (2.0 * far) * many, one = floor(v); vec2 box = vec2(q.x, (fract(v) - 0.5) * 2.0 * far / many), wide = vec2(0.34 + 0.24 * hash(vec2(one, seed)), 0.42); second = smoothstep(soft, -soft, max(abs(box.x) - wide.x, abs(box.y) - wide.y)); }
+      else second = smoothstep(0.34 + soft, 0.34 - soft, abs(q.x)) * smoothstep(0.1, 0.1 + 2.0 * soft, far - abs(q.y));
+      second *= 0.85;
+    }
     vec3 paint = mix(vColor, vNext, second);
     if (look == 5.0) { float t = uTime * 0.25 + seed * 20.0; paint = mix(vColor, vNext, 0.5 + 0.5 * sin(at.x * 0.9 + sin(at.y * 0.7 + t) * 1.6 + t)); paint *= 0.75 + 0.25 * sin(at.y * 1.3 - t * 0.8); }
     if (vCell.z > 0.0) { vec2 uv = vCell.xy + (at / size * 0.5 + 0.5) * vCell.zw; paint = mix(paint, vNext, texture2D(uNames, uv).a); }
@@ -109,10 +119,10 @@ const fragment = (head: string) => /* glsl */ `
     float power = abs(vLook.z) * (0.78 + 0.22 * hash(vec2(seed, 3.0)));
     // Tubes behind the sheet: brightest in the middle, darker by the frame.
     float even = 0.80 + 0.26 * smoothstep(0.0, 0.35, rim);
-    vec3 night = look == 6.0 ? paint * 0.12 : paint * power * even * 1.12 + vec3(0.05) * power + vec3(0.9, 0.75, 0.5) * max(spark, 0.0) * 0.5;
+    vec3 night = look == 9.0 ? paint * 0.12 : paint * power * even * 1.3 + vec3(0.07) * power + vec3(0.9, 0.75, 0.5) * max(spark, 0.0) * 0.5;
     // The metal frame around the sheet.
-    float frame = look == 6.0 ? 0.0 : smoothstep(0.045 + px, 0.045 - px, rim) * (1.0 - smoothstep(0.03, 0.08, px));
-    vec3 day = look == 6.0 ? paint * light : paint * light * 0.96;
+    float frame = look == 9.0 ? 0.0 : smoothstep(0.045 + px, 0.045 - px, rim) * (1.0 - smoothstep(0.03, 0.08, px));
+    vec3 day = look == 9.0 ? paint * light : paint * light * 0.96;
     gl_FragColor = vec4(mix(day, night, uNight) * (1.0 - 0.75 * frame), reach());
   }
 `;
@@ -148,14 +158,14 @@ export function hung(boards: Board[], fronts: Front[], { to, ground, rgb, head, 
         const c = b.name && names ? names.cells[named.indexOf(b)] : null, cell = c && names ? [c[0] / names.across, 1 - (c[1] + c[3]) / names.down, c[2] / names.across, c[3] / names.down] : [0, 0, 0, 0], seed = (i * 0.618) % 1, power = (b.glow ?? 1) * (b.round ? -1 : 1);
         const put = (u: number, v: number, deep: number, right: THREE.Vector3, n: THREE.Vector3, ahead: THREE.Vector3, look: number) => {
           const q = middle.clone().addScaledVector(right, u).addScaledVector(ahead, deep); g.position[0].push(q.x, q.y + v, q.z); g.normal[0].push(n.x, n.y, n.z);
-          g.aAt[0].push(u, v, w / 2, h / 2); g.aLook[0].push(look, seed, power); g.aColor[0].push(...(look === 6 ? [0.2, 0.2, 0.21] : one)); g.aNext[0].push(...two); g.aCell[0].push(...(look === 6 ? [0, 0, 0, 0] : cell));
+          g.aAt[0].push(u, v, w / 2, h / 2); g.aLook[0].push(look, seed, power); g.aColor[0].push(...(look === SIDE ? [0.2, 0.2, 0.21] : one)); g.aNext[0].push(...two); g.aCell[0].push(...(look === SIDE ? [0, 0, 0, 0] : cell));
         };
         for (const side of blade ? [1, -1] : [1]) {
           const n = face.clone().multiplyScalar(side), right = new THREE.Vector3(n.z, 0, -n.x);
           for (let k = 1; k + 1 < ring.length; k++) for (const [u, v] of [ring[0], ring[k], ring[k + 1]]) put(u, v, thick / 2, right, n, n, LOOKS.indexOf(b.look));
         }
         const right = new THREE.Vector3(face.z, 0, -face.x);
-        ring.forEach(([u, v], k) => { const [s, t] = ring[(k + 1) % ring.length], l = Math.hypot(s - u, t - v), n = right.clone().multiplyScalar((t - v) / l).setY(-(s - u) / l); for (const [x, y, d] of [[u, v, -1], [s, t, -1], [s, t, 1], [u, v, -1], [s, t, 1], [u, v, 1]]) put(x, y, (d * thick) / 2, right, n, face, 6); });
+        ring.forEach(([u, v], k) => { const [s, t] = ring[(k + 1) % ring.length], l = Math.hypot(s - u, t - v), n = right.clone().multiplyScalar((t - v) / l).setY(-(s - u) / l); for (const [x, y, d] of [[u, v, -1], [s, t, -1], [s, t, 1], [u, v, -1], [s, t, 1], [u, v, 1]]) put(x, y, (d * thick) / 2, right, n, face, SIDE); });
       });
       const made = layer(vertex(place), fragment(head), g, { blending: THREE.NormalBlending, depthWrite: true, side: THREE.DoubleSide, uniforms: { ...daylight, uNames: { value: names?.picture ?? null } } });
       made.name = "boards"; made.renderOrder = 16;
@@ -170,6 +180,8 @@ export function hung(boards: Board[], fronts: Front[], { to, ground, rgb, head, 
         const { p, out, w, h, blade, middle } = spots[i], c = rgb(b.colors[b.look === "edge" ? 1 : 0]).map((v) => v * (b.glow ?? 1)), right = new THREE.Vector3(out.z, 0, -out.x);
         // On the wall behind it.
         sheet(new THREE.Vector3(p.x, middle.y, -p.y).addScaledVector(out, 0.07), right.clone().multiplyScalar(blade ? 1.5 : w / 2 + 0.8), up.clone().multiplyScalar(h / 2 + 0.9), c.map((v) => v * 0.30));
+        // In the air around it.
+        if (blade) sheet(middle, new THREE.Vector3(out.x, 0, out.z).multiplyScalar(w / 2 + 0.7), up.clone().multiplyScalar(h / 2 + 0.7), c.map((v) => v * 0.45));
         // On the ground, weaker the higher it hangs.
         const much = Math.min(1, (w * h) / 3) * 0.34 / (1 + b.up / 5); if (!small || i % 2) floor(p.x + out.x * 2.4, -p.y + out.z * 2.4, 4.5, c.map((v) => v * much * (small ? 2 : 1)));
       });

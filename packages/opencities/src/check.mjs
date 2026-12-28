@@ -428,7 +428,7 @@ const SHOWS = ["chevrons", "nebula", "sky", "bubbles", "petals", "suits", "ribbo
 const FACES = ["smile", "love", "cool", "wink", "boom", "party", "sleep", "jackpot", "cowboy", "alien", "rocker", "melt"];
 
 /** What a board without a name can show. `engine/boards.ts` draws them. */
-const LOOKS = ["plain", "halves", "edge", "bulbs", "rows", "screen"], BOARDS = 1500;
+const LOOKS = ["plain", "halves", "edge", "bulbs", "rows", "screen", "soft"], BOARDS = 1500;
 
 /** `lights.json` holds the lights of a street that is famous after dark. It loads soon after the city opens, because names and round screens show by day too. */
 const LAMPS = 20_000, PICTURE = /^lights-[a-z]+\.webp$/;
