@@ -236,7 +236,7 @@ const lakeFragment = /* glsl */ `
     else {
       float ripple = (soft2(vSpot.xz * vec2(0.5, 0.5) + uTime * 0.55) - 0.5) * 0.030 + (soft2(vSpot.xz * 1.9 - uTime * 0.9) - 0.5) * 0.012, x = (turn + ripple) * 46.0, streak = pow(soft2(vec2(x, 3.0)), 3.0), fine = pow(soft2(vec2(x * 3.1, 8.0)), 4.0);
       float low = clamp(1.0 - normalize(cameraPosition - vSpot).y, 0.0, 1.0);
-      c = (mix(vColor, vNext, smoothstep(0.35, 0.65, soft2(vec2(x * 0.45, 1.0)))) * streak * 0.62 + vec3(1.0, 0.85, 0.6) * fine * 0.34) * (0.35 + 0.65 * low) * (0.65 + 0.7 * soft2(vec2(x * 0.3, away * 0.16 - uTime * 0.5)));
+      c = (mix(vColor, vNext, smoothstep(0.35, 0.65, soft2(vec2(x * 0.45, 1.0)))) * streak * 0.62 + vec3(1.0, 0.85, 0.6) * fine * 0.34 * max(vColor.r, max(vColor.g, vColor.b))) * (0.35 + 0.65 * low) * (0.65 + 0.7 * soft2(vec2(x * 0.3, away * 0.16 - uTime * 0.5)));
     }
     gl_FragColor = vec4(c * uNight * reach(), 1.0);
   }
