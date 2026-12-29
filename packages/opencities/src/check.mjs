@@ -436,6 +436,10 @@ export function storeyOf(tags) {
 
 /** What a board without a name can show. `engine/boards.ts` draws them. */
 const LOOKS = ["plain", "halves", "edge", "bulbs", "rows", "screen", "soft"], BOARDS = 1500;
+/** The same name again within this many meters is one business that the map has twice. */
+export const TWICE = 60;
+/** Names hang only in a neighborhood, so its box is at most this many meters long and wide. */
+const VERTICAL = 1000;
 
 /** `lights.json` holds the lights of a street that is famous after dark. It loads soon after the city opens, because names and round screens show by day too. */
 const LAMPS = 20_000, PICTURE = /^lights-[a-z]+\.webp$/;
@@ -446,7 +450,10 @@ export function checkLights(lights, { center, reach }) {
   if (!text(lights.by, 40)) bad.push("needs \"by\", the GitHub username of whoever made it");
   if (!lights.sources?.length || !lights.sources.every((s) => /^https:\/\//.test(s))) bad.push("needs \"sources\", the pages its colors came from");
   if (!text(lights.notes, 2000)) bad.push("needs \"notes\" that say what is typical and not recorded");
+  const far = (...ends) => ends.map(([lat, lon]) => to({ lat, lon })).reduce((p, q) => q.map((v, i) => (v - p[i]) / 2));
   const kinds = {
+    // The neighborhoods that are known for signs stacked on many floors, each with a photo that shows it. Names hang only there.
+    verticals: (v) => text(v.name, 60) && v.box?.length === 4 && here(v.box.slice(0, 2)) && here(v.box.slice(2)) && far(v.box.slice(0, 2), v.box.slice(2)).every((m) => m > 0 && m <= VERTICAL) && typeof v.source === "string" && /^https:\/\//.test(v.source),
     washes: (w) => w.outline?.length > 2 && w.outline.every(here) && up(w.top) && (w.base === undefined || (up(w.base) && w.base < w.top)) && HEX.test(w.color) && (!w.crown || HEX.test(w.crown)) && (!w.look || ["wall", "lines", "floors", "glass"].includes(w.look)),
     screens: (s) => here(s.from) && here(s.to) && up(s.low) && up(s.high) && s.low < s.high && hues(s.colors),
     bulbs: (b) => b.at?.length > 0 && b.at.every((p) => here(p) && up(p[2])) && hues(b.colors) && size(b.size),
@@ -474,6 +481,11 @@ export function checkLights(lights, { center, reach }) {
   if ((lights.fronts ?? []).length > BOARDS) bad.push(`has ${lights.fronts.length} shop windows, over the limit of ${BOARDS}`);
   const ids = (lights.boards ?? []).map((b) => b?.id).filter(Boolean), twice = ids.find((id, i) => ids.indexOf(id) !== i);
   if (twice) bad.push(`names ${twice} on two boards`);
+  const named = (lights.boards ?? []).filter((b) => b?.name && here(b.at)), known = Array.isArray(lights.verticals) ? lights.verticals.filter((v) => v?.box?.length === 4) : [];
+  // A board hangs on a wall, up to 15 m from the spot of its business.
+  for (const b of named) if (!known.some(({ box }) => { const [e, n] = far(box.slice(0, 2), b.at), [w, s] = far(b.at, box.slice(2)); return Math.min(e, n, w, s) > -15; })) bad.push(`names ${b.name} outside its "verticals", the neighborhoods where names may hang`);
+  const again = named.find((b, i) => named.slice(0, i).some((o) => o.id !== b.id && o.name === b.name && Math.hypot(...far(o.at, b.at)) < TWICE / 2));
+  if (again) bad.push(`names ${again.name} twice at almost the same spot`);
   const many = (lights.bulbs ?? []).reduce((n, b) => n + (b.at?.length ?? 0), 0) + (lights.washes ?? []).length + (lights.screens ?? []).length + (lights.jets ?? []).length;
   if (many > LAMPS) bad.push(`has ${many} lights, over the limit of ${LAMPS}`);
   return bad;

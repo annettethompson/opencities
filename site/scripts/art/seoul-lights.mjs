@@ -1,4 +1,4 @@
-// The Avenue of Youth in Seoul and the lanes beside it, by day and after dark, and names on upper floors anywhere on the map: places/kr/seoul/lights.json.
+// The Avenue of Youth in Seoul and the lanes beside it, by day and after dark, and names on upper floors there and in Myeong-dong: places/kr/seoul/lights.json.
 //   BY=your-github-username node site/scripts/art/seoul-lights.mjs            NAMES=only leaves out every board without a name
 // A name is written only for a business that OpenStreetMap puts on an upper floor, on that floor and exactly as it is mapped. Every other board is plain light and color.
 // The streets, the counts and the colors come from the openly licensed photos in SOURCES. The walls and roofs are the map's own.
@@ -14,11 +14,18 @@ const SOURCES = [
   // The street beside it at dusk, by Thomas Roessler, and the same blocks by day, by Fumihiko Ueno and Tim Walker.
   `${COMMONS}4065783895_Jpg_(165456881).jpeg`, `${COMMONS}Gwancheol-dong,_Jongno-gu,_Seoul,_South_Korea_-_panoramio.jpg`, `${COMMONS}Busy_street,_Seoul.jpg`,
   "https://www.openstreetmap.org/way/355884899",
+  // Myeong-dong after dark, with signs of businesses on every floor, by Ken Eckert.
+  `${COMMONS}Myeongdong_Neon_at_Night,_Seoul.jpg`,
+];
+// The neighborhoods where names hang: south, west, north, east. The first is Gwancheol-dong, OpenStreetMap's relation 8063761. The second holds the shopping streets of Myeong-dong, and its edges are our own.
+const VERTICALS = [
+  { name: "Avenue of Youth", box: [37.5681, 126.9829, 37.5703, 126.989], source: SOURCES[0] },
+  { name: "Myeong-dong", box: [37.5605, 126.982, 37.564, 126.9868], source: SOURCES.at(-1) },
 ];
 
 // Lit sheets as the photos show them: white more often than all others together, then blue, yellow and red. The second color is for shapes, bands and edges.
 const SHEETS = [["#f2f5ff", 15, ["#2f62d8", "#d8372c", "#1e2a50", "#2a9a5a"]], ["#1f6cf0", 6, ["#f2f5ff", "#a8d8ff"]], ["#ffd84a", 3, ["#d8372c", "#6a3a10"]], ["#ff3a2c", 3, ["#fff0d8", "#ffd84a"]], ["#2456a8", 1, ["#f2f5ff"]], ["#1a1c3c", 2, ["#ff5a48", "#f2f5ff", "#ffcf6a"]], ["#8a4ae8", 1, ["#f0e0ff"]], ["#ffe9c0", 2, ["#b8562c"]]];
-const { boards, board, buildings, colorsOf, floorsOf, named, left, off, once, rowOf, spot, wallsOf, write } = await signs({ place: "kr/seoul", box: "37.5675,126.9815,37.5722,126.9895", all: "37.5520,126.9587,37.5970,127.0153", files: ["avenue-of-youth.json", "seoul-floors.json"], sheets: SHEETS });
+const { boards, board, buildings, colorsOf, floorsOf, named, left, off, once, rowOf, spot, wallsOf, write } = await signs({ place: "kr/seoul", box: "37.5675,126.9815,37.5722,126.9895", all: "37.5520,126.9587,37.5970,127.0153", verticals: VERTICALS, files: ["avenue-of-youth.json", "seoul-floors.json"], sheets: SHEETS });
 const fronts = [], strings = [], bulbs = [];
 
 // ---- The streets ----
@@ -72,8 +79,8 @@ for (const [i, w] of [...buildings.filter((b) => b.here.length).flatMap((b) => w
 }
 
 const nameless = boards.filter((b) => !b.name).length, lights = {
-  by, sources: SOURCES,
-  notes: `Names: ${named.length} on the whole map, each a shop or a place to eat, drink or go out that OpenStreetMap puts on an upper floor, on that floor and as it is mapped (base of 2026-12-28). The floor on each board holds the tags that say so: level counts from 0, addr:floor from 1. Level 1 alone is left out, because mappers use it for two floors, and so are tags that disagree. Where on its wall a name hangs, how and in what color is typical. The other ${nameless} boards are all on the avenue and its lanes, and carry no writing, only light, bands and blurred shapes: the map gives no floor for any business on the avenue itself. How many there are is estimated. On the avenue there is a row up one end of each wall, with one or two boards to an upper floor for at most eight floors, and one of at most five floors at the other end of walls over 9 m, because the 2022 photo shows rows up both edges of the street. In the lanes a building has at most one more than its mapped businesses, up to four on its walls there. That number is an estimate: the photos of 2009 and 2010 show at least as many signs, but on lanes just east of the avenue, which may not be these ones. A corner building has its boards on the avenue as well. Buildings in the lanes without a mapped business have none, and where two would touch, one is left out. The bands and bulbs of w355884899 and the lines of w355891989 follow the 2022 photo. Where the other boards hang, their colors and which are dim are typical, not recorded. Shop windows glow where the map has a business. The roof over the middle of the avenue, its stalls and the signs that stand on the pavement are left out, because the map doesn't have them.`,
+  by, sources: SOURCES, verticals: VERTICALS,
+  notes: `Names: ${named.length} in the neighborhoods listed under verticals, each a shop or a place to eat, drink or go out that OpenStreetMap puts on an upper floor, on that floor and as it is mapped (base of 2026-12-28). The floor on each board holds the tags that say so: level counts from 0, addr:floor from 1. Level 1 alone is left out, because mappers use it for two floors, and so are tags that disagree. Where on its wall a name hangs, how and in what color is typical. The other ${nameless} boards are all on the avenue and its lanes, and carry no writing, only light, bands and blurred shapes: the map gives no floor for any business on the avenue itself. How many there are is estimated. On the avenue there is a row up one end of each wall, with one or two boards to an upper floor for at most eight floors, and one of at most five floors at the other end of walls over 9 m, because the 2022 photo shows rows up both edges of the street. In the lanes a building has at most one more than its mapped businesses, up to four on its walls there. That number is an estimate: the photos of 2009 and 2010 show at least as many signs, but on lanes just east of the avenue, which may not be these ones. A corner building has its boards on the avenue as well. Buildings in the lanes without a mapped business have none, and where two would touch, one is left out. The bands and bulbs of w355884899 and the lines of w355891989 follow the 2022 photo. Where the other boards hang, their colors and which are dim are typical, not recorded. Shop windows glow where the map has a business. The roof over the middle of the avenue, its stalls and the signs that stand on the pavement are left out, because the map doesn't have them.`,
   ...(fronts.length && { fronts: once(fronts) }), boards, ...(strings.length && { strings }), ...(bulbs.length && { bulbs }),
 };
 write(lights);

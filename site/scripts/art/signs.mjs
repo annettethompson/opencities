@@ -1,6 +1,6 @@
 // What the scripts for lively streets share: the map's businesses with their floors, the walls at a street, and signs with the map's names. seoul-lights.mjs and osaka-lights.mjs use it.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { storeyOf } from "../../../packages/opencities/src/check.mjs";
+import { storeyOf, TWICE } from "../../../packages/opencities/src/check.mjs";
 import { footing, groundOf } from "../../../packages/opencities/src/engine/hills.ts";
 
 const { cos, sin, PI, hypot, min, max, floor } = Math;
@@ -8,8 +8,8 @@ const n = (v, k = 1e7) => Math.round(v * k) / k;
 /** The same number every time. */
 export const roll = (k) => { const s = sin(k * 12.9898) * 43758.5453; return s - floor(s); };
 
-/** Reads a place and hangs a board for each name. `box` is where the streets are, and `all` where names are drawn. `files` are the two answers of OpenStreetMap that .cache keeps. */
-export async function signs({ place, box, all, files, sheets }) {
+/** Reads a place and hangs a board for each name. `box` is where the streets are, `all` is what is read for names, and `verticals` are the neighborhoods where names are drawn. `files` are the two answers of OpenStreetMap that .cache keeps. */
+export async function signs({ place, box, all, verticals, files, sheets }) {
   const PLACE = new URL(`../../../places/${place}/`, import.meta.url), json = (f) => JSON.parse(readFileSync(new URL(f, PLACE), "utf8"));
   const scene = json("scene.json"), { center: [lat0, lon0] } = json("place.json"), wide = 111320 * cos((lat0 * PI) / 180);
   const spot = ([x, y]) => [n(lat0 + y / 111320), n(lon0 + x / wide)], meters = (lat, lon) => [(lon - lon0) * wide, (lat - lat0) * 111320];
@@ -28,7 +28,9 @@ export async function signs({ place, box, all, files, sheets }) {
   const placed = (e) => ({ id: `n${e.id}`, name: e.tags.name.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "").trim(), kind: KINDS.map((k) => e.tags[k]).find(Boolean), at: meters(e.lat, e.lon), storey: storeyOf(e.tags), floor: Object.fromEntries(["addr:floor", "level", "level:ref"].filter((k) => e.tags[k]).map((k) => [k, e.tags[k]])) });
   const businesses = (await read(files[0], `nwr["name"](${box});`)).filter((e) => KINDS.some((k) => e.tags[k] && !NOT.test(e.tags[k]))).map(placed);
   // Only places to eat, drink, shop and go out get a name. Clinics, offices, embassies and anything inside a mall or a station are left out.
-  const OUT = /^(cafe|bar|pub|nightclub|restaurant|fast_food|cinema|theatre|karaoke_box|internet_cafe)$/, upstairs = (await read(files[1], `(nwr["name"]["addr:floor"](${all});nwr["name"]["level"](${all}););`)).filter((e) => (OUT.test(e.tags.amenity ?? "") || e.tags.shop || e.tags.leisure === "bowling_alley") && e.tags.indoor !== "yes").map(placed).filter((s) => s.storey > 1);
+  // Names stay in the neighborhoods that are known for signs stacked on many floors, never over the whole city.
+  const known = (e) => verticals.some(({ box: [s, w, n, o] }) => e.lat >= s && e.lat <= n && e.lon >= w && e.lon <= o);
+  const OUT = /^(cafe|bar|pub|nightclub|restaurant|fast_food|cinema|theatre|karaoke_box|internet_cafe)$/, upstairs = (await read(files[1], `(nwr["name"]["addr:floor"](${all});nwr["name"]["level"](${all}););`)).filter((e) => (OUT.test(e.tags.amenity ?? "") || e.tags.shop || e.tags.leisure === "bowling_alley") && e.tags.indoor !== "yes" && known(e)).map(placed).filter((s) => s.storey > 1);
 
   const area = (r) => r.reduce((t, [x, y], i) => { const [u, v] = r[(i + 1) % r.length]; return t + (x * v - u * y); }, 0) / 2;
   const inside = ([x, y], r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [a, b] = r[i], [d, e] = r[j]; if (b > y !== e > y && x < ((d - a) * (y - b)) / (e - b) + a) c = !c; } return c; };
@@ -80,7 +82,7 @@ export async function signs({ place, box, all, files, sheets }) {
 
   // Names: the map's own, on the map's own floor.
   const PAINT = [[/^(cafe|coffee|bakery)$/, "#6b4128"], [/^(bar|pub|nightclub)$/, "#4a3570"], [/^(restaurant|fast_food)$/, "#a8382a"], [/^(massage|beauty|hairdresser|cosmetics)$/, "#31404c"]];
-  const kept = [], named = [], left = [], everywhere = scene.buildings.map(([id, top, ...f]) => ({ id, top: top / 2, ring: two(f) })).map((b) => ({ ...b, ring: area(b.ring) < 0 ? b.ring.reverse() : b.ring }));
+  const shops = json("street.json").shops.map((o) => ({ ...o, at: meters(...o.at) })), kept = [], named = [], left = [], everywhere = scene.buildings.map(([id, top, ...f]) => ({ id, top: top / 2, ring: two(f) })).map((b) => ({ ...b, ring: area(b.ring) < 0 ? b.ring.reverse() : b.ring }));
   for (const s of upstairs) {
     const skip = (why) => left.push(`${s.name} (${why})`), beside = everywhere.filter(({ ring: [[x, y]] }) => hypot(x - s.at[0], y - s.at[1]) < 160), at = beside.map((b) => ({ b, d: inside(s.at, b.ring) ? 0 : min(...b.ring.map((p, i) => off(s.at, [p, b.ring[(i + 1) % b.ring.length]]))) })).sort((p, q) => p.d - q.d)[0];
     if (!at || at.d > 2) { skip("no plain building here"); continue; }
@@ -90,13 +92,20 @@ export async function signs({ place, box, all, files, sheets }) {
     // The wall at the street that is nearest. Deep inside a big building, a business has no wall of its own.
     const w = near.length ? wallsOf(b, near, 16, beside).filter((w) => w.long > 3.4 && from(w) < 14).sort((p, q) => from(p) + p.near * 0.5 - from(q) - q.near * 0.5)[0] : null;
     if (!w) { skip("no wall at a street"); continue; }
-    // Two branches of a chain are further apart than this.
-    if (kept.some((o) => o.name === s.name && o.storey === s.storey && Math.hypot(o.at[0] - s.at[0], o.at[1] - s.at[1]) < 60)) { skip("mapped twice"); continue; }
+    // Two branches of a chain are further apart than this. The other one may be a shop at street level, which has its own sign.
+    if (kept.some((o) => o.name === s.name && hypot(o.at[0] - s.at[0], o.at[1] - s.at[1]) < TWICE) || shops.some((o) => o.id !== s.id && o.name === s.name && hypot(o.at[0] - s.at[0], o.at[1] - s.at[1]) < TWICE)) { skip("mapped twice"); continue; }
     const key = `${b.id}/${s.storey}/${w.turn}`, second = used.has(key), letters = [...s.name].length, color = PAINT.find(([r]) => r.test(s.kind))?.[1] ?? "#1f5273", more = { look: "plain", colors: [color, "#fff6e4"], name: s.name, id: s.id, floor: s.floor };
     if (boards.some((o) => o.id === s.id) || (second && w.long < 9)) { skip("another name hangs there"); continue; }
     const [px, py] = w.at(0), [qx, qy] = w.at(1), foot = max(0, min(w.long, (s.at[0] - px) * (qx - px) + (s.at[1] - py) * (qy - py)));
     // On a steep slope it isn't clear which floor people there call the first.
-    const hangs = (t, ...how) => { const lift = liftOf(w, t); if (Math.abs(lift) > highOf(b) / 2) skip("steep ground"); else if (board(w, t, startOf(b, s.storey) + 0.2 + lift, ...how, more)) return true; else skip("another name hangs there"); };
+    // The shops at street level have their own signs up to 4.5 m, so a board starts above those and still ends on its own floor.
+    const hangs = (t, [wide, tall], hang) => {
+      const lift = liftOf(w, t), start = startOf(b, s.storey) + lift, up = max(start + 0.2, 4.5), high = min(tall, start + highOf(b) - 0.1 - up);
+      if (Math.abs(lift) > highOf(b) / 2) skip("steep ground");
+      else if (high < (hang === "blade" ? min(tall, 1.6) : tall)) skip("no room above the shop signs");
+      else if (board(w, t, up, [wide, high], hang, more)) return true;
+      else skip("another name hangs there");
+    };
     // A short name in upright letters goes on a blade, and a long one flat along the wall.
     if (letters <= 6 && !/[a-z]/i.test(s.name)) { const t = second ? w.long - 0.6 : max(0.6, min(w.long - 0.6, foot)); if (!open(w, t, 1.2, beside)) { skip("no room in front"); continue; } if (!hangs(t, [0.9, min(2.8, highOf(b) - 0.3, 0.9 * letters + 0.4)], "blade")) continue; }
     else { const long = min(w.long - 0.8, 12, max(2.6, [...s.name].reduce((t, c) => t + (/[ -~]/.test(c) ? 0.36 : 0.62), 0.6))); if (second) { skip("another name hangs there"); continue; } if (!hangs(max(long / 2 + 0.3, min(w.long - long / 2 - 0.3, foot)), [long, 0.95], "wall")) continue; }

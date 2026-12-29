@@ -160,8 +160,9 @@ test("a lake's lights lie on ground that slopes, not over it", () => {
 });
 
 const plate = { at: [36.13, -115.163], out: 90, up: 8, size: [0.9, 2.8], hang: "blade", look: "plain", colors: ["#a8382a", "#fff6e4"] };
+const verticals = [{ name: "Example", box: [36.129, -115.164, 36.131, -115.162], source: "https://example.org/photo" }];
 test("a board's name must come from the map", () => {
-  const says = (board, what) => { const bad = checkLights({ ...lights, boards: [{ ...plate, ...board }] }, about).join(" "); if (what) assert.match(bad, what); else assert.equal(bad, ""); };
+  const says = (board, what) => { const bad = checkLights({ ...lights, verticals, boards: [{ ...plate, ...board }] }, about).join(" "); if (what) assert.match(bad, what); else assert.equal(bad, ""); };
   says({});
   const floor = { "addr:floor": "2" };
   says({ name: "왕비집", id: "n12070973559", floor });
@@ -186,6 +187,17 @@ test("a board's name must come from the map", () => {
   for (const bad of [{ up: 0 }, { up: 2.4 }, { at: [...plate.at, 5] }]) assert.equal(wrong({ boards: [{ ...plate, ...bad }] }), 1, JSON.stringify(bad));
   for (const boards of [{}, "none", [null]]) assert.equal(wrong({ boards }), 1);
   assert.match(checkLights({ ...lights, boards: Array(1501).fill(plate) }, about).join(" "), /limit/);
+});
+
+test("names hang only in the neighborhoods that a place lists, and once each", () => {
+  const sign = { ...plate, name: "Example", id: "n1", floor: { level: "2" } }, says = (more) => checkLights({ ...lights, verticals, boards: [sign], ...more }, about).join(" ");
+  assert.equal(says({}), "");
+  assert.match(says({ verticals: undefined }), /Example outside/);
+  assert.match(says({ verticals: [{ ...verticals[0], box: [36.131, -115.164, 36.133, -115.162] }] }), /Example outside/);
+  assert.equal(says({ verticals: undefined, boards: [plate] }), "", "a board without a name may hang anywhere");
+  for (const wrong of [{ source: undefined }, { name: "" }, { box: [36.131, -115.164, 36.129, -115.162] }, { box: [36.12, -115.17, 36.14, -115.15] }, { box: [36.129, -115.164] }]) assert.match(says({ verticals: [{ ...verticals[0], ...wrong }], boards: [plate] }), /verticals 1/, JSON.stringify(wrong));
+  assert.match(says({ boards: [sign, { ...sign, id: "n2", up: 12 }] }), /Example twice/);
+  assert.equal(says({ boards: [sign, { ...sign, id: "n2", at: [36.1306, -115.163] }] }), "", "two branches of a chain");
 });
 
 test("a business has a floor only where its tags say one clearly", () => {
