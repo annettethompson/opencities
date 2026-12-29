@@ -205,7 +205,7 @@ test("a name hangs on a blade when it is short enough, in any letters, and flat 
   for (const name of ["Koa", "tiara", "Bar Piment", "왕비집", "송계옥 블랙"]) assert.ok(onBlade(name) > 0, name);
   for (const name of ["MusicKorea 2nd Store", "オリエンタルトラフィック"]) assert.equal(onBlade(name), 0, name);
   // A flat sign stays in the strip below the windows, which is about 1 m high.
-  for (const place of ["kr/seoul"]) {
+  for (const place of ["kr/seoul", "jp/osaka"]) {
     const { boards } = JSON.parse(readFileSync(new URL(`../../../places/${place}/lights.json`, import.meta.url), "utf8"));
     for (const b of boards.filter((b) => b.name)) assert.ok(b.up >= 4.7 && (b.hang === "blade") === (onBlade(b.name) > 0) && (b.hang === "blade" || b.size[1] <= 0.95), b.name);
   }
