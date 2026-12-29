@@ -17,7 +17,7 @@
 
 ## Dotonbori after dark
 
-`lights.json` is made by `BY=your-github-username node --experimental-strip-types site/scripts/art/osaka-lights.mjs`. It lights the street and the canal, and puts the map's names on upper floors in the blocks around them.
+`lights.json` is made by `BY=your-github-username node --experimental-strip-types site/scripts/art/osaka-lights.mjs`. It lights the street and the canal, and puts the map's names on upper floors in two neighborhoods, Dotonbori itself and Namba and Sennichimae. They are `VERTICALS` in the script. We found no openly licensed photo of such signs in Amerikamura, so no names hang there.
 
 - **The panels on the canal are advertisements, so only their size and light are drawn.** The running man and the crab are left out too, because they belong to companies.
 - **The canal and the street need different rules.** Between 135.5004 and 135.5012 the canal has a big panel on most of its taller buildings, and further along only small signs. The street has a big sign over most ground floors with a mapped business, and blades above it. A building without a mapped business has no sign on the street.

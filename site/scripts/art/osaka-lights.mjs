@@ -1,4 +1,4 @@
-// Dotonbori in Osaka, its street and its canal, by day and after dark, and names on upper floors in the blocks around it: places/jp/osaka/lights.json.
+// Dotonbori in Osaka, its street and its canal, by day and after dark, and names on upper floors there and in Namba and Sennichimae: places/jp/osaka/lights.json.
 //   BY=your-github-username node site/scripts/art/osaka-lights.mjs            NAMES=only leaves out every board without a name
 // A name is written only for a business that OpenStreetMap puts on an upper floor, on that floor and exactly as it is mapped. Every other board is plain light and color, and none of them copies an advertisement.
 // The streets, the counts and the colors come from the openly licensed photos in SOURCES. The walls and roofs are the map's own.
@@ -13,13 +13,20 @@ const SOURCES = [
   `${COMMONS}A_street_in_Dotonbori,_Osaka,_Japan.jpg`, `${COMMONS}A_view_of_Dotonbori_canal,_Osaka.jpg`,
   // The quieter canal further east, by そらみみ, and the shop fronts on the street, by Dick Thomas Johnson.
   `${COMMONS}Dotombori_at_night_1.jpg`, `${COMMONS}Dotonbori_2022-04-24.jpg`,
+  // Sennichimae after dark, with the sign of a restaurant upstairs, by Mr.ちゅらさん.
+  `${COMMONS}Hatsuse_Sennichimae.jpg`,
+];
+// The neighborhoods where names hang: south, west, north, east. Their edges are our own. The first holds both banks of the canal.
+const VERTICALS = [
+  { name: "Dotonbori", box: [34.668, 135.5003, 34.67, 135.506], source: SOURCES[0] },
+  { name: "Namba and Sennichimae", box: [34.665, 135.5, 34.667, 135.5045], source: SOURCES.at(-1) },
 ];
 
 // White most often, then yellow, red and blue, as in the photos.
 const SHEETS = [["#f4f6ff", 10, ["#d8261c", "#2f62d8", "#1e2a50", "#e0701a"]], ["#ffd21f", 5, ["#d8261c", "#5a2a10"]], ["#f0281c", 5, ["#fff0d8", "#ffd84a"]], ["#1f5ce0", 4, ["#f4f6ff", "#ff8a1c"]], ["#1a1c30", 2, ["#ff5a48", "#ffcf6a"]], ["#ff8a2a", 1, ["#fff0d8"]]];
 // The big panels of the canal are mostly white, blue, yellow and green in the 2025 photo, with a little red.
 const PANEL = [["#eef2ff", "#9db8e8"], ["#2a63c8", "#e8eeff"], ["#ffc12e", "#fff0c8"], ["#eef2ff", "#d8402c"], ["#5fae3c", "#e4f0b0"], ["#d8e4ff", "#3a6cd0"], ["#ff9a2e", "#ffe0a8"]];
-const { boards, board, buildings, colorsOf, floorsOf, highOf, inside, meters, named, left, once, open, rowOf, spot, startOf, wallsOf, water, write } = await signs({ place: "jp/osaka", box: "34.6678,135.4989,34.6699,135.5047", all: "34.6640,135.4960,34.6760,135.5080", files: ["dotonbori.json", "dotonbori-floors.json"], sheets: SHEETS });
+const { boards, board, buildings, colorsOf, floorsOf, highOf, inside, meters, named, left, once, open, rowOf, spot, startOf, wallsOf, water, write } = await signs({ place: "jp/osaka", box: "34.6678,135.4989,34.6699,135.5047", all: "34.6640,135.4960,34.6760,135.5080", verticals: VERTICALS, files: ["dotonbori.json", "dotonbori-floors.json"], sheets: SHEETS });
 const fronts = [], bulbs = [], lakes = [];
 
 const line = (...l) => l.slice(1).map((p, i) => [meters(...l[i]), meters(...p)]);
@@ -75,8 +82,8 @@ for (const [i, w] of street.filter((w) => w.b.here.length).entries()) fronts.pus
 
 const nameless = boards.filter((b) => !b.name).length;
 write({
-  by, sources: SOURCES,
-  notes: `Names: ${named.length} in the blocks around Dotonbori, each a shop or a place to eat, drink or go out that OpenStreetMap puts on an upper floor, on that floor and as it is mapped (read on 2026-12-29). The floor on each board holds the tags that say so: level counts from 0, addr:floor from 1. Level 1 alone is left out, because mappers use it for two floors, and so are tags that disagree. Where on its wall a name hangs, how and in what color is typical. The other ${nameless} boards are all on the street and the canal and carry no writing and no picture, only light, bands and blurred shapes. How many there are is estimated. On the street, only buildings with a mapped business have any: a big sign over the ground floor, one tall blade if they have four floors or more, and at most as many small ones as they have mapped businesses, up to four. The shapes follow the 2025 photo of the street. On the canal between 135.5004 and 135.5012, buildings of four floors or more have one panel from the third floor to near the roof, as the 2025 photo of the canal shows on most of them, whether or not the map has a business there. Elsewhere on the canal, where a photo of 2013 shows small signs, a building has at most as many as its mapped businesses, up to three. Where two would touch, one is left out. Which building has which color is typical, not recorded. The famous running man, the crab and the advertisements of the canal are left out. Shop windows glow where the map has a business. The blue lamps beside the canal follow the 2025 photo, and their number and exact spots are estimated. The light on the water fades toward the middle of the canal, and its colors are typical.`,
+  by, sources: SOURCES, verticals: VERTICALS,
+  notes: `Names: ${named.length} in the neighborhoods listed under verticals, each a shop or a place to eat, drink or go out that OpenStreetMap puts on an upper floor, on that floor and as it is mapped (read on 2026-12-29). The floor on each board holds the tags that say so: level counts from 0, addr:floor from 1. Level 1 alone is left out, because mappers use it for two floors, and so are tags that disagree. Where on its wall a name hangs, how and in what color is typical. The other ${nameless} boards are all on the street and the canal and carry no writing and no picture, only light, bands and blurred shapes. How many there are is estimated. On the street, only buildings with a mapped business have any: a big sign over the ground floor, one tall blade if they have four floors or more, and at most as many small ones as they have mapped businesses, up to four. The shapes follow the 2025 photo of the street. On the canal between 135.5004 and 135.5012, buildings of four floors or more have one panel from the third floor to near the roof, as the 2025 photo of the canal shows on most of them, whether or not the map has a business there. Elsewhere on the canal, where a photo of 2013 shows small signs, a building has at most as many as its mapped businesses, up to three. Where two would touch, one is left out. Which building has which color is typical, not recorded. The famous running man, the crab and the advertisements of the canal are left out. Shop windows glow where the map has a business. The blue lamps beside the canal follow the 2025 photo, and their number and exact spots are estimated. The light on the water fades toward the middle of the canal, and its colors are typical.`,
   ...(fronts.length && { fronts: once(fronts) }), boards, ...(bulbs.length && { bulbs }), ...(lakes.length && { lakes }),
 });
 console.log(`${boards.length} boards, ${named.length} with a name (${named.join(", ")}), ${once(fronts).length} shop windows. Street ${street.length}, canal ${banks.length}. Left out: ${left.length}: ${left.join(", ")}`);
