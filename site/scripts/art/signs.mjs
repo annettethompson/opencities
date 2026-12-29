@@ -8,6 +8,11 @@ const n = (v, k = 1e7) => Math.round(v * k) / k;
 /** The same number every time. */
 export const roll = (k) => { const s = sin(k * 12.9898) * 43758.5453; return s - floor(s); };
 
+/** Where the windows of a floor begin, as a part of its height, in engine/shaders.ts. */
+export const SILL = 0.28;
+/** How many upright letters a name takes on a blade, 0 when it is too long for one. A Latin letter on its side takes about half as much as an upright one. */
+export const onBlade = (name) => { const many = [...name].reduce((t, c) => t + (/[ -~]/.test(c) ? 0.55 : 1), 0); return many <= 6 ? many : 0; };
+
 /** Reads a place and hangs a board for each name. `box` is where the streets are, `all` is what is read for names, and `verticals` are the neighborhoods where names are drawn. `files` are the two answers of OpenStreetMap that .cache keeps. */
 export async function signs({ place, box, all, verticals, files, sheets }) {
   const PLACE = new URL(`../../../places/${place}/`, import.meta.url), json = (f) => JSON.parse(readFileSync(new URL(f, PLACE), "utf8"));
@@ -94,21 +99,23 @@ export async function signs({ place, box, all, verticals, files, sheets }) {
     if (!w) { skip("no wall at a street"); continue; }
     // Two branches of a chain are further apart than this. The other one may be a shop at street level, which has its own sign.
     if (kept.some((o) => o.name === s.name && hypot(o.at[0] - s.at[0], o.at[1] - s.at[1]) < TWICE) || shops.some((o) => o.id !== s.id && o.name === s.name && hypot(o.at[0] - s.at[0], o.at[1] - s.at[1]) < TWICE)) { skip("mapped twice"); continue; }
-    const key = `${b.id}/${s.storey}/${w.turn}`, second = used.has(key), letters = [...s.name].length, color = PAINT.find(([r]) => r.test(s.kind))?.[1] ?? "#1f5273", more = { look: "plain", colors: [color, "#fff6e4"], name: s.name, id: s.id, floor: s.floor };
+    const key = `${b.id}/${s.storey}/${w.turn}`, second = used.has(key), color = PAINT.find(([r]) => r.test(s.kind))?.[1] ?? "#1f5273", more = { look: "plain", colors: [color, "#fff6e4"], name: s.name, id: s.id, floor: s.floor };
     if (boards.some((o) => o.id === s.id) || (second && w.long < 9)) { skip("another name hangs there"); continue; }
     const [px, py] = w.at(0), [qx, qy] = w.at(1), foot = max(0, min(w.long, (s.at[0] - px) * (qx - px) + (s.at[1] - py) * (qy - py)));
     // On a steep slope it isn't clear which floor people there call the first.
-    // The shops at street level have their own signs up to 4.5 m, so a board starts above those and still ends on its own floor.
+    // The shops at street level have their own signs up to 4.5 m, so a board starts a little above those and still ends on its own floor.
+    // A blade needs room for a name of at least 1.6 m. A flat sign fits between the floor and the windows above it, or it would hang across them.
     const hangs = (t, [wide, tall], hang) => {
-      const lift = liftOf(w, t), start = startOf(b, s.storey) + lift, up = max(start + 0.2, 4.5), high = min(tall, start + highOf(b) - 0.1 - up);
+      const flat = hang === "wall", lift = liftOf(w, t), start = startOf(b, s.storey) + lift, up = max(start + (flat ? 0.08 : 0.2), 4.7), high = min(tall, start + highOf(b) * (flat ? SILL : 1) - 0.1 - up);
       if (Math.abs(lift) > highOf(b) / 2) skip("steep ground");
-      else if (high < (hang === "blade" ? min(tall, 1.6) : tall)) skip("no room above the shop signs");
+      else if (high < (flat ? 0.6 : min(tall, 1.6))) skip(flat ? "no room between the shop signs and the windows" : "no room above the shop signs");
       else if (board(w, t, up, [wide, high], hang, more)) return true;
       else skip("another name hangs there");
     };
-    // A short name in upright letters goes on a blade, and a long one flat along the wall.
-    if (letters <= 6 && !/[a-z]/i.test(s.name)) { const t = second ? w.long - 0.6 : max(0.6, min(w.long - 0.6, foot)); if (!open(w, t, 1.2, beside)) { skip("no room in front"); continue; } if (!hangs(t, [0.9, min(2.8, highOf(b) - 0.3, 0.9 * letters + 0.4)], "blade")) continue; }
-    else { const long = min(w.long - 0.8, 12, max(2.6, [...s.name].reduce((t, c) => t + (/[ -~]/.test(c) ? 0.36 : 0.62), 0.6))); if (second) { skip("another name hangs there"); continue; } if (!hangs(max(long / 2 + 0.3, min(w.long - long / 2 - 0.3, foot)), [long, 0.95], "wall")) continue; }
+    // A short name goes on a blade, with Latin words on their side, and a long one flat along the wall.
+    const letters = onBlade(s.name);
+    if (letters) { const t = second ? w.long - 0.6 : max(0.6, min(w.long - 0.6, foot)); if (!open(w, t, 1.2, beside)) { skip("no room in front"); continue; } if (!hangs(t, [0.9, max(1.6, min(2.8, highOf(b) - 0.3, 0.9 * letters + 0.4))], "blade")) continue; }
+    else { const long = min(w.long - 0.8, 12, max(2.6, [...s.name].reduce((t, c) => t + (/[ -~]/.test(c) ? 0.36 : 0.62), 0.6))); if (second) { skip("another name hangs there"); continue; } if (!hangs(w.long < 20 ? w.long / 2 : max(long / 2 + 0.3, min(w.long - long / 2 - 0.3, foot)), [long, 0.95], "wall")) continue; }
     kept.push(s); used.add(key); used.add(`${b.id}/${s.storey}`); named.push(s.name);
   }
 

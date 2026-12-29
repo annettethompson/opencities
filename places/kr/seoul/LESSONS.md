@@ -62,5 +62,5 @@ delete `.cache/avenue-of-youth.json` and `.cache/seoul-floors.json` to read the 
 - To put a name on a sign, add the business to OpenStreetMap with its `level`, and its `addr:floor` too, because `level` 1 alone is left out. To take one down, correct it there. Never write a name into the script.
 - Names hang only in the two neighborhoods in `VERTICALS`, the Avenue of Youth and Myeong-dong. Both are known for signs on every floor, and a photo shows it. To add another, add its box and an openly licensed photo.
 - A business that the map has twice within 60 m gets no second sign, also when the other one is at street level.
-- No business on the avenue itself has a floor on the map, so its boards carry no writing yet.
+- No business on the avenue itself has a floor on the map, so its boards carry no writing yet. One in a lane east of it does, and it has its name.
 - The roof over the middle of the avenue, its stalls and the signs on the pavement aren't on the map, so they are left out.

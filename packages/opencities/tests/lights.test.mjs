@@ -4,6 +4,7 @@ import { test } from "node:test";
 import * as THREE from "three";
 import { solidsOf } from "../src/engine/pick.ts";
 import { checkLights, storeyOf } from "../src/check.mjs";
+import { onBlade } from "../../../site/scripts/art/signs.mjs";
 import { FACES, facesShader } from "../src/engine/faces.ts";
 import { cellsOf, hung, sheetOf, stacked } from "../src/engine/boards.ts";
 import { draped, neon } from "../src/engine/neon.ts";
@@ -198,6 +199,16 @@ test("names hang only in the neighborhoods that a place lists, and once each", (
   for (const wrong of [{ source: undefined }, { name: "" }, { box: [36.131, -115.164, 36.129, -115.162] }, { box: [36.12, -115.17, 36.14, -115.15] }, { box: [36.129, -115.164] }]) assert.match(says({ verticals: [{ ...verticals[0], ...wrong }], boards: [plate] }), /verticals 1/, JSON.stringify(wrong));
   assert.match(says({ boards: [sign, { ...sign, id: "n2", up: 12 }] }), /Example twice/);
   assert.equal(says({ boards: [sign, { ...sign, id: "n2", at: [36.1306, -115.163] }] }), "", "two branches of a chain");
+});
+
+test("a name hangs on a blade when it is short enough, in any letters, and flat only when it is long", () => {
+  for (const name of ["Koa", "tiara", "Bar Piment", "왕비집", "송계옥 블랙"]) assert.ok(onBlade(name) > 0, name);
+  for (const name of ["MusicKorea 2nd Store", "オリエンタルトラフィック"]) assert.equal(onBlade(name), 0, name);
+  // A flat sign stays in the strip below the windows, which is about 1 m high.
+  for (const place of ["kr/seoul"]) {
+    const { boards } = JSON.parse(readFileSync(new URL(`../../../places/${place}/lights.json`, import.meta.url), "utf8"));
+    for (const b of boards.filter((b) => b.name)) assert.ok(b.up >= 4.7 && (b.hang === "blade") === (onBlade(b.name) > 0) && (b.hang === "blade" || b.size[1] <= 0.95), b.name);
+  }
 });
 
 test("a business has a floor only where its tags say one clearly", () => {
